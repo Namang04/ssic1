@@ -6,9 +6,9 @@ const src = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const grab = (name) => { const i = src.search(new RegExp('^function ' + name + '\\(', 'm')); if (i < 0) { console.error('  missing ' + name); process.exit(2); }
   let d = 0, j = i; for (;; j++) { const c = src[j]; if (c === '{') d++; else if (c === '}') { if (--d === 0) break; } } return src.slice(i, j + 1); };
 const line = (re) => { const m = src.match(re); if (!m) { console.error('  missing ' + re); process.exit(2); } return m[0]; };
-const names = ['__clsNum', '__uiClassLabel', '__entranceId', '__entClass', '__entFor', '__entStatus', '__entDay', '__entTime', '__entShort', '__entOrder', '__entMsg'];
-(0, eval)([line(/^const safeId=.*$/m), line(/^const ROMAN_NUM=.*$/m), line(/^var __ENT_MON=.*$/m)].join('\n') + '\n' + names.map(grab).join('\n') +
-  '\n' + names.concat(['safeId']).map(n => 'globalThis.' + n + '=' + n + ';').join(''));
+const names = ['__clsNum', '__uiClassLabel', '__entranceId', '__entClass', '__entFor', '__entStatus', '__entDay', '__entTime', '__entShort', '__entOrder', '__entMsg', '__entSchoolSyl'];
+(0, eval)([line(/^const safeId=.*$/m), line(/^const ROMAN_NUM=.*$/m), line(/^var __ENT_MON=.*$/m), line(/^var __ENT_SCHOOL_SYL=.*$/m)].join('\n') + '\n' + names.map(grab).join('\n') +
+  '\n' + names.concat(['safeId', '__ENT_SCHOOL_SYL']).map(n => 'globalThis.' + n + '=' + n + ';').join(''));
 
 let pass = 0, fail = 0; const ok = (n, c) => { c ? pass++ : (fail++, console.log('  FAIL:', n)); };
 
@@ -73,6 +73,23 @@ ok('the queue moves on only AFTER the link opens', has(/const opened=\(\)=>\{con
 ok('a class without a date is left out, never sent a blank date', has(/list\.forEach\(r=>\{const t=__entFor\(entCfg,r\.classSought\);if\(t\)ok\.push\(\[r,t\]\);else/));
 ok('the VP cannot send or change the test',      has(/\{view==="list"&&canEdit&&selList\.length>0&&!entRun&&<div className="adm-bulk"/) && has(/const saveEntrance=async doc=>/) && has(/onClick=\{save\} disabled=\{busy\|\|!dirty\}/) && has(/const save=async\(\)=>\{if\(!canEdit\|\|busy\)return;/));
 ok('Cancel registration stays Director-only',    has(/if\(canEdit&&open&&isDir&&isReg&&r\.regFee\)danger\.push\(\{label:"Cancel registration"/));
+
+// ── the school's own entrance syllabus (Entrance Syllabus 2026-27) ──
+const SY = __ENT_SCHOOL_SYL.classes;
+ok('the school syllabus covers UKG and Classes 1 to 9', Object.keys(SY).join(',') === 'UKG,Class 1,Class 2,Class 3,Class 4,Class 5,Class 6,Class 7,Class 8,Class 9');
+ok('every class is out of 100',                  Object.values(SY).every(c => c.marks === 100));
+ok('UKG to Class 5: 1 hour; Classes 6 to 9: 1 hour 30 minutes', ['UKG','Class 1','Class 2','Class 3','Class 4','Class 5'].every(k => SY[k].time === '1 hour') && ['Class 6','Class 7','Class 8','Class 9'].every(k => SY[k].time === '1 hour 30 minutes'));
+ok('subjects as in the files (EVS in Class 1, Social Science from Class 5)', SY['Class 1'].subjects.map(x => x[0]).join() === 'English,Hindi,Maths,EVS' && SY['Class 5'].subjects.length === 5 && SY['Class 4'].subjects.every(x => x[0] !== 'Social Science'));
+const s9 = __entSchoolSyl('IX');
+ok('Class 9 text: duration first, then each subject', s9 === __entSchoolSyl('Class 9') && s9.indexOf('Duration: 1 hour 30 minutes · Maximum marks: 100\n') === 0 && s9.indexOf('*Social Science:* Constitution of India') > 0);
+ok('Hindi is real Unicode, not the PDF\'s broken font', s9.indexOf('विलोम, पर्यायवाची, अनेक शब्दों के लिए एक शब्द') > 0);
+ok('UKG carries its pencil-box note',            __entSchoolSyl('UKG').endsWith('Note: Child must bring his/her pencil box and colour box.'));
+ok('a class the school gave no syllabus for gets nothing', __entSchoolSyl('Class 10') === '' && __entSchoolSyl('LKG') === '' && __entSchoolSyl('') === '');
+ok('the filled syllabus goes into the message',   __entMsg({ name: 'A', classSought: 'Class 6' }, { date: '2026-12-19', time: '09:00', syllabus: __entSchoolSyl('Class 6') }, cfg, {}).indexOf('*Syllabus*\nDuration: 1 hour 30 minutes') > 0);
+const fill = (src.match(/const fillSchool=\(\)=>\{[\s\S]*?\n  const close=/) || [''])[0];
+ok('filling never saves or sends by itself',     fill.length > 0 && !/onSave|registrationsDB|patch\(|set\(/.test(fill.replace(/setD\(|setFillMsg\(/g, '')));
+ok('only someone who can edit sees the fill button', has(/\{canEdit&&sylKs\.length>0&&<div/));
+ok('typed syllabus is replaced only after asking', /window\.confirm\("Replace the syllabus already typed for "/.test(fill));
 
 console.log('\n  ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
