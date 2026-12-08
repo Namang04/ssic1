@@ -358,6 +358,64 @@ body,.ap-panel,.ap-content,.ap-nav,.ap-topbar{transition:background-color .25s e
 .ap-panelh .lnk:hover{text-decoration:underline}
 .ap-prow{display:flex;align-items:center;gap:13px;padding:12px 20px;border-top:1px solid var(--ap-line);transition:background .12s}
 .ap-prow:hover{background:var(--c-f7)}
+/* ── Admissions pipeline list (2026-12-08): one row per family; the actions sit in a fixed-width column so the
+   columns line up, and a ⋯ menu holds the rest. Wide lists show three columns, narrower ones stack, phones put
+   the buttons under the details. Browsers without container queries get the stacked layout. ── */
+.adm-pills{flex-wrap:wrap}
+.adm-n{font-size:11px;font-weight:700;color:var(--ap-muted);background:var(--c-fff);border-radius:999px;padding:0 6px;min-width:18px;text-align:center;font-variant-numeric:tabular-nums}
+.ap-pill.on .adm-n{background:var(--c-f0)}
+.adm-n.hot{background:var(--bg-amb);color:var(--tx-org2)}
+.adm-list{container-type:inline-size;border:1px solid var(--ap-line);border-radius:9px;overflow:hidden;background:var(--c-fff)}
+.adm-head,.adm-row{display:grid;grid-template-columns:var(--adm-chk,22px) minmax(0,1fr) var(--adm-act,262px);gap:4px 14px;align-items:center;padding:12px 14px}
+.adm-head{display:none;padding-top:9px;padding-bottom:9px;background:var(--c-f7);border-bottom:1px solid var(--ap-line);font-size:10.5px;font-weight:700;color:var(--ap-muted);text-transform:uppercase;letter-spacing:.6px}
+.adm-row{border-top:1px solid var(--ap-line);transition:background .12s}
+.adm-head+.adm-row{border-top:none}
+.adm-row:hover{background:var(--c-f7)}
+.adm-row.due{box-shadow:inset 3px 0 0 var(--tx-org)}
+.adm-row.sel{background:var(--ap-accent-soft)}
+.adm-chk input{width:16px;height:16px;margin:0;accent-color:var(--ap-accent);cursor:pointer}
+.adm-info{min-width:0;display:flex;flex-direction:column;gap:3px}
+.adm-c2,.adm-c3{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;min-width:0}
+.adm-name{font-size:14px;font-weight:700;color:var(--ap-ink);display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0;line-height:1.3}
+.adm-cls{font-size:11px;font-weight:700;color:var(--ap-ink2);background:var(--c-f0);border-radius:5px;padding:1px 7px;white-space:nowrap}
+.adm-sub{font-size:12px;color:var(--ap-muted);min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.adm-no{font-variant-numeric:tabular-nums;color:var(--ap-ink2);font-weight:600}
+.adm-par{font-size:12.8px;color:var(--ap-ink2);font-weight:600;overflow-wrap:anywhere;line-height:1.35}
+.adm-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;text-transform:capitalize;white-space:nowrap}
+.adm-tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px;white-space:nowrap}
+.adm-act{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.adm-btn{border:1px solid var(--ap-line2);background:var(--c-fff);color:var(--ap-ink2);border-radius:6px;padding:6px 11px;font-size:12px;font-weight:650;cursor:pointer;font-family:var(--ss-font);white-space:nowrap;display:inline-flex;align-items:center;gap:5px;line-height:1.25;text-decoration:none;box-sizing:border-box}
+.adm-btn:hover{filter:brightness(.97)}
+.adm-btn.ok{background:var(--bg-grn);color:var(--tx-grn);border-color:transparent}
+.adm-btn.warn{background:var(--bg-amb);color:var(--tx-org2);border-color:transparent}
+.adm-btn.soft{background:var(--ap-accent-soft);color:var(--ap-accent);border-color:transparent}
+.adm-btn.hot{background:var(--tx-org2);color:var(--c-fff);border-color:transparent}
+.adm-btn.wa{background:#25D366;color:#fff;border-color:transparent;padding:6px 8px}
+.adm-btn.ico{padding:6px 8px;color:var(--ap-muted)}
+.adm-mi:hover{background:var(--c-f5)}
+@container (min-width:820px){
+  .adm-head{display:grid}
+  .adm-hcols,.adm-info{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.1fr);gap:4px 16px;align-items:start}
+  .adm-c2,.adm-c3{flex-direction:column;align-items:flex-start;gap:3px}
+}
+@container (max-width:560px){
+  .adm-row{grid-template-columns:var(--adm-chk,22px) minmax(0,1fr);padding:12px 10px;column-gap:10px}
+  .adm-act{grid-column:2;justify-content:flex-start;margin-top:6px}
+  .adm-btn{padding:6px 9px}
+}
+@media(max-width:600px){
+  .adm-row{grid-template-columns:var(--adm-chk,22px) minmax(0,1fr);padding:12px 10px;column-gap:10px}
+  .adm-act{grid-column:2;justify-content:flex-start;margin-top:6px}
+  .adm-btn{padding:6px 9px}
+  .adm-pills{flex-wrap:nowrap}
+}
+.adm-bulk{position:fixed;left:calc(50% + var(--ap-sidebar) / 2);transform:translateX(-50%);bottom:22px;z-index:96;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--ap-ink);color:var(--c-fff);border-radius:12px;padding:8px 8px 8px 14px;box-shadow:0 18px 50px rgba(0,0,0,.3);font-size:13px;max-width:calc(100vw - 24px);box-sizing:border-box}
+.adm-bulk button{border:none;border-radius:8px;padding:9px 13px;font-size:12.8px;font-weight:700;cursor:pointer;font-family:var(--ss-font);display:inline-flex;align-items:center;gap:7px}
+.adm-bulk .wa{background:#25D366;color:#fff}
+.adm-bulk .x{background:transparent;color:inherit;opacity:.8}
+@media(max-width:860px){.adm-bulk{left:50%}}
+@media(max-width:768px){.adm-bulk{bottom:calc(80px + env(safe-area-inset-bottom,0px));left:12px;right:12px;transform:none;max-width:none;flex-wrap:nowrap;justify-content:space-between}.adm-bulk button{white-space:nowrap}}
+@media(max-width:420px){.adm-bulk-long{display:none}}
 .ap-avt{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:650;font-size:13px;flex:none;letter-spacing:-0.02em}
 .ap-prow .gr{flex:1;min-width:0}
 .ap-prow .nm{font-size:13.5px;font-weight:600;color:var(--ap-ink)}
@@ -5727,6 +5785,216 @@ function __regFeesOn(regData,day,sess){var out=[];if(!day||(sess&&__sessOfDate(d
     out.push({id:id,regNo:__regNoOf(r),name:String(r.name||""),cls:String(r.classSought||""),session:__regSession(r),amount:f.amount,mode:f.mode,ref:f.ref,by:f.by,at:f.at});});
   return out.sort(function(a,b){return a.at.localeCompare(b.at)||a.regNo.localeCompare(b.regNo,undefined,{numeric:true});});}
 function __regIsCash(x){return String((x&&x.mode)||"").toLowerCase().trim()==="cash";}
+// ── Entrance test (2026-12-08) ──
+// After registering, a family is given an entrance test date for the class it seeks. A session's dates, reporting
+// times and syllabus live in ONE settings document in the registrations collection, `__entrance_<session>`. Every
+// reader of that collection skips ids that start with "__" and records with no name, so it is never counted as a
+// family: it must never get a `name` field. What each family was sent, and when, sits on its own record as
+// `testInfo`, so the desk sees who still needs the details and who was told a date that has since moved.
+function __entranceId(sess){return safeId("__entrance_"+String(sess||""));}
+function __entClass(cls){var c=String(cls||"").trim();if(!c)return "";return __uiClassLabel(c)||c;}
+function __entFor(cfg,cls){var k=__entClass(cls),c=k&&cfg&&cfg.classes?cfg.classes[k]:null;return c&&/^\d{4}-\d{2}-\d{2}$/.test(String(c.date||""))?c:null;}
+// none: no test date for that class yet · unsent · sent · changed: sent, but the date or time has moved since
+function __entStatus(r,cfg){var t=__entFor(cfg,r&&r.classSought),s=(r&&r.testInfo&&r.testInfo.sentAt)?r.testInfo:null;
+  if(!t)return {state:"none",t:null,s:s};
+  if(!s)return {state:"unsent",t:t,s:null};
+  if(String(s.date||"")!==String(t.date)||String(s.time||"")!==String(t.time||""))return {state:"changed",t:t,s:s};
+  return {state:"sent",t:t,s:s};}
+var __ENT_MON=["January","February","March","April","May","June","July","August","September","October","November","December"];
+function __entDay(d){var m=String(d||"").match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return "";var dt=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));
+  return ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][dt.getUTCDay()]+", "+(+m[3])+" "+__ENT_MON[+m[2]-1]+" "+m[1];}
+function __entTime(t){var m=String(t||"").match(/^(\d{1,2}):(\d{2})/);if(!m)return "";var h=+m[1],ap=h>=12?"PM":"AM";h=h%12||12;return h+":"+m[2]+" "+ap;}
+// "12 Nov", with the year only when it is not this year
+function __entShort(d,thisYear){var m=String(d||"").match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return "";var y=String(thisYear||new Date().getFullYear());return (+m[3])+" "+__ENT_MON[+m[2]-1].slice(0,3)+(m[1]!==y?" "+m[1]:"");}
+// Nursery, LKG, UKG, SIP, then Class 1 to 12, then anything else alphabetically
+function __entOrder(a,b){var rank=function(c){var n=__clsNum(c);if(/^\d+$/.test(String(n)))return 10+Number(n);return {Nursery:1,LKG:2,UKG:3,SIP_CLASS:4}[n]||99;};return rank(a)-rank(b)||String(a).localeCompare(String(b));}
+// The WhatsApp message for one family. *text* is bold on WhatsApp.
+function __entMsg(r,t,cfg,ctx){ctx=ctx||{};var from=(ctx.school||"the school")+(ctx.branch?", "+ctx.branch:""),L=["Dear Parent,","","Greetings from "+from+".",""];
+  L.push("The entrance test for *"+(String((r&&r.name)||"").trim()||"your child")+"*"+(ctx.regNo?" (Registration No. "+ctx.regNo+")":"")+", for admission to *"+__entClass(r&&r.classSought)+"*"+(ctx.session?" in session "+ctx.session:"")+", will be held on:","");
+  L.push("📅 *"+__entDay(t&&t.date)+"*");
+  if(__entTime(t&&t.time))L.push("⏰ Reporting time: *"+__entTime(t.time)+"*");
+  var venue=String((cfg&&cfg.venue)||"").trim();if(venue)L.push("📍 Venue: "+venue);
+  var syl=String((t&&t.syllabus)||"").trim();if(syl)L.push("","*Syllabus*",syl);
+  var bring=String((cfg&&cfg.bring)||"").trim();if(bring)L.push("","Please bring: "+bring);
+  var note=String((cfg&&cfg.note)||"").trim();if(note)L.push("",note);
+  L.push("","For any query, please contact the school office.","","Regards,","Admissions Office",from);
+  return L.join("\n");}
+// ── Admissions pipeline: the ⋯ menu on a row. Drawn on <body>, so a card's rounded clipping can never cut it off. ──
+function AdmRowMenu({anchor,items,onClose}){
+  useEffect(()=>{const k=e=>{if(e.key==="Escape")onClose();};const s=()=>onClose();
+    window.addEventListener("keydown",k);window.addEventListener("resize",s);window.addEventListener("scroll",s,true);
+    return()=>{window.removeEventListener("keydown",k);window.removeEventListener("resize",s);window.removeEventListener("scroll",s,true);};},[onClose]);
+  const W=236,vw=window.innerWidth,vh=window.innerHeight,h=items.length*35+12;
+  const left=Math.max(8,Math.min(vw-W-8,anchor.right-W)),top=anchor.bottom+6+h<vh?anchor.bottom+6:Math.max(8,anchor.top-6-h);
+  const it={display:"flex",alignItems:"center",gap:8,width:"100%",textAlign:"left",background:"none",border:"none",borderRadius:6,padding:"8px 10px",fontSize:12.8,fontWeight:600,cursor:"pointer",fontFamily:"var(--ss-font)",textDecoration:"none",boxSizing:"border-box"};
+  return ReactDOM.createPortal(<div onMouseDown={onClose} style={{position:"fixed",inset:0,zIndex:1300}}>
+    <div role="menu" onMouseDown={e=>e.stopPropagation()} style={{position:"fixed",left,top,width:W,background:"var(--c-fff)",border:"1px solid var(--ap-line)",borderRadius:9,boxShadow:"0 16px 44px rgba(0,0,0,.2)",padding:5}}>
+      {items.map((x,i)=>x==="-"?<div key={i} style={{height:1,background:"var(--ap-line)",margin:"4px 6px"}}/>
+        :x.href?<a key={i} role="menuitem" href={x.href} onClick={onClose} className="adm-mi" style={{...it,color:x.tone||"var(--ap-ink)"}}>{x.label}</a>
+        :<button key={i} role="menuitem" onClick={()=>{onClose();x.on();}} className="adm-mi" style={{...it,color:x.tone||"var(--ap-ink)"}}>{x.label}</button>)}
+    </div></div>,document.body);
+}
+// ── Entrance test dates, reporting times and syllabus for one session, class by class (2026-12-08) ──
+function EntranceTestSetup({sess,cfg,regs,canEdit,onSave,onClose}){
+  const[init]=useState(()=>{const out={},c=(cfg&&cfg.classes)||{};
+    Object.keys(c).forEach(k=>{const v=c[k]||{};out[k]={date:String(v.date||""),time:String(v.time||""),syllabus:String(v.syllabus||"")};});
+    regs.forEach(r=>{if((r.status||"pending")!=="pending")return;const k=__entClass(r.classSought);if(k&&!out[k])out[k]={date:"",time:"",syllabus:""};});
+    return {venue:cfg&&cfg.venue!=null?String(cfg.venue):"School campus, "+BRANCH_LABEL,bring:cfg&&cfg.bring!=null?String(cfg.bring):"The registration receipt, a pencil, an eraser and a ruler",note:String((cfg&&cfg.note)||""),classes:out};});
+  const[d,setD]=useState(init);
+  const[allDate,setAllDate]=useState("");
+  const[allTime,setAllTime]=useState("");
+  const[addCls,setAddCls]=useState("");
+  const[busy,setBusy]=useState(false);
+  const[err,setErr]=useState("");
+  const[showPrev,setShowPrev]=useState(false);
+  const dirty=JSON.stringify(d)!==JSON.stringify(init);
+  const _today=today();
+  const counts=useMemo(()=>{const m={};regs.forEach(r=>{if((r.status||"pending")!=="pending")return;const k=__entClass(r.classSought);if(!k)return;m[k]=m[k]||{reg:0,enq:0};if(__regKind(r)==="registration")m[k].reg++;else m[k].enq++;});return m;},[regs]);
+  const list=Object.keys(d.classes).sort(__entOrder);
+  const addable=Array.from(new Set((SCHOOL.classes||[]).map(__entClass).filter(Boolean))).filter(k=>!d.classes[k]).sort(__entOrder);
+  const setTop=(k,v)=>setD(p=>Object.assign({},p,{[k]:v}));
+  const setCls=(c,k,v)=>setD(p=>{const cl=Object.assign({},p.classes);cl[c]=Object.assign({},cl[c],{[k]:v});return Object.assign({},p,{classes:cl});});
+  const applyAll=()=>{if(!allDate)return;const differ=list.filter(c=>d.classes[c].date&&d.classes[c].date!==allDate);
+    if(differ.length&&!window.confirm("Set "+__entDay(allDate)+(allTime?" at "+__entTime(allTime):"")+" for every class?\n\n"+differ.join(", ")+" already "+(differ.length===1?"has":"have")+" a different date."))return;
+    setD(p=>{const cl={};Object.keys(p.classes).forEach(c=>{cl[c]=Object.assign({},p.classes[c],{date:allDate},allTime?{time:allTime}:{});});return Object.assign({},p,{classes:cl});});};
+  const close=()=>{if(busy)return;if(canEdit&&dirty&&!window.confirm("Discard the unsaved entrance test details?"))return;onClose();};
+  const save=async()=>{if(!canEdit||busy)return;const classes={};
+    Object.keys(d.classes).forEach(k=>{const v=d.classes[k],o={date:v.date||"",time:v.time||"",syllabus:String(v.syllabus||"").trim()};if(o.date||o.time||o.syllabus)classes[k]=o;});
+    setBusy(true);setErr("");
+    try{await onSave({session:sess,venue:String(d.venue||"").trim(),bring:String(d.bring||"").trim(),note:String(d.note||"").trim(),classes});setBusy(false);onClose();}
+    catch(e){setErr("Could not save — "+((e&&e.message)||"try again"));setBusy(false);}};
+  const firstK=list.find(c=>/^\d{4}-\d{2}-\d{2}$/.test(d.classes[c].date||""));
+  const preview=firstK?__entMsg({name:"Your child's name",classSought:firstK},d.classes[firstK],d,{school:SCHOOL_NAME,branch:BRANCH_LABEL,session:sess,regNo:__regPrefix(sess)+"0001"}):"";
+  const inp={width:"100%",marginTop:5,border:"1px solid var(--ap-line2)",borderRadius:7,padding:"9px 10px",fontSize:12.8,fontFamily:"var(--ss-font)",background:"var(--c-f7)",color:"var(--ap-ink)",boxSizing:"border-box"};
+  const lbl={display:"block",fontSize:10.5,fontWeight:800,color:"var(--ap-muted)",textTransform:"uppercase",letterSpacing:.55};
+  return <div onClick={close} style={{position:"fixed",inset:0,zIndex:1200,background:"rgba(13,23,38,.55)",display:"grid",placeItems:"center",padding:16}}>
+    <div onClick={e=>e.stopPropagation()} role="dialog" aria-label={"Entrance test, session "+sess} style={{width:"100%",maxWidth:760,maxHeight:"92vh",overflowY:"auto",background:"var(--c-fff)",borderRadius:12,boxShadow:"0 22px 65px rgba(0,0,0,.25)"}}>
+      <div style={{position:"sticky",top:0,zIndex:2,background:"var(--c-fff)",padding:"18px 20px 14px",borderBottom:"1px solid var(--ap-line)",display:"flex",gap:12,alignItems:"flex-start"}}>
+        <div style={{width:38,height:38,borderRadius:9,background:"var(--ap-accent-soft)",color:"var(--ap-accent)",display:"grid",placeItems:"center",flex:"none"}}><Icon name="calendar" size={19}/></div>
+        <div style={{flex:1,minWidth:0}}><div style={{fontSize:17,fontWeight:800,color:"var(--ap-ink)"}}>Entrance test · {sess}</div>
+          <div style={{fontSize:12.5,color:"var(--ap-muted)",marginTop:2,lineHeight:1.45}}>The date, reporting time and syllabus for each class. They go into the WhatsApp message each registered family receives.</div></div>
+        <button onClick={close} aria-label="Close" style={{border:"none",background:"none",fontSize:22,lineHeight:1,cursor:"pointer",color:"var(--ap-muted)",width:34,height:34}}>×</button>
+      </div>
+      <div style={{padding:"16px 20px"}}>
+        {canEdit&&list.length>1&&<div style={{display:"flex",gap:10,alignItems:"flex-end",flexWrap:"wrap",padding:"11px 13px",borderRadius:9,background:"var(--c-f7)",border:"1px solid var(--ap-line)",marginBottom:14}}>
+          <div style={{fontSize:12.5,fontWeight:700,color:"var(--ap-ink)",flex:"1 1 160px",paddingBottom:9}}>Same date for every class?</div>
+          <label style={{...lbl,flex:"1 1 140px"}}>Date<input type="date" aria-label="Test date for every class" value={allDate} onChange={e=>setAllDate(e.target.value)} style={inp}/></label>
+          <label style={{...lbl,flex:"1 1 110px"}}>Reporting time<input type="time" aria-label="Reporting time for every class" value={allTime} onChange={e=>setAllTime(e.target.value)} style={inp}/></label>
+          <button onClick={applyAll} disabled={!allDate} className="adm-btn soft" style={{marginBottom:1,padding:"9px 13px",opacity:allDate?1:.5}}>Apply to all {list.length} classes</button>
+        </div>}
+        {list.length===0&&<div style={{padding:"18px 4px",fontSize:13,color:"var(--ap-muted)"}}>No open forms in {sess} yet. Add a class below to set its test.</div>}
+        <div style={{display:"flex",flexDirection:"column",gap:10}}>
+          {list.map(c=>{const v=d.classes[c],n=counts[c]||{reg:0,enq:0},past=v.date&&v.date<_today;return <div key={c} style={{border:"1px solid var(--ap-line)",borderRadius:9,padding:"12px 13px"}}>
+            <div style={{display:"flex",alignItems:"baseline",gap:9,flexWrap:"wrap",marginBottom:9}}>
+              <span style={{fontSize:14,fontWeight:800,color:"var(--ap-ink)"}}>{c}</span>
+              <span style={{fontSize:12,color:"var(--ap-muted)"}}>{n.reg} registered{n.enq?" · "+n.enq+" enquir"+(n.enq===1?"y":"ies"):""}</span>
+              {v.date&&<span style={{marginLeft:"auto",fontSize:12,fontWeight:700,color:past?"var(--tx-org2)":"var(--tx-grn)"}}>{__entDay(v.date)}{past?" · date has passed":""}</span>}
+            </div>
+            <div className="m1col" style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"8px 12px"}}>
+              <label style={lbl}>Test date<input type="date" aria-label={"Test date for "+c} value={v.date} disabled={!canEdit} onChange={e=>setCls(c,"date",e.target.value)} style={inp}/></label>
+              <label style={lbl}>Reporting time<input type="time" aria-label={"Reporting time for "+c} value={v.time} disabled={!canEdit} onChange={e=>setCls(c,"time",e.target.value)} style={inp}/></label>
+            </div>
+            <label style={{...lbl,marginTop:9}}>Syllabus<textarea aria-label={"Syllabus for "+c} value={v.syllabus} disabled={!canEdit} onChange={e=>setCls(c,"syllabus",e.target.value)} rows={3} placeholder={"English: …\nMaths: …\nHindi: …"} style={{...inp,resize:"vertical",lineHeight:1.5,textTransform:"none",fontWeight:500,letterSpacing:0}}/></label>
+          </div>;})}
+        </div>
+        {canEdit&&addable.length>0&&<div style={{display:"flex",gap:8,alignItems:"center",marginTop:10,flexWrap:"wrap"}}>
+          <select value={addCls} onChange={e=>setAddCls(e.target.value)} className="ss-input" style={{padding:"8px 10px",borderRadius:6,fontSize:12.5}}><option value="">Add another class…</option>{addable.map(k=><option key={k} value={k}>{k}</option>)}</select>
+          <button className="adm-btn" disabled={!addCls} style={{opacity:addCls?1:.5}} onClick={()=>{if(!addCls)return;setD(p=>{const cl=Object.assign({},p.classes);cl[addCls]={date:"",time:"",syllabus:""};return Object.assign({},p,{classes:cl});});setAddCls("");}}>+ Add</button>
+        </div>}
+        <div style={{marginTop:16,display:"flex",flexDirection:"column",gap:10}}>
+          <label style={lbl}>Venue<input value={d.venue} disabled={!canEdit} onChange={e=>setTop("venue",e.target.value)} style={inp}/></label>
+          <label style={lbl}>Please bring<input value={d.bring} disabled={!canEdit} onChange={e=>setTop("bring",e.target.value)} style={inp}/></label>
+          <label style={lbl}>Anything else for parents (optional)<textarea value={d.note} disabled={!canEdit} onChange={e=>setTop("note",e.target.value)} rows={2} placeholder="e.g. Parents may wait in the reception. Results will be shared by phone." style={{...inp,resize:"vertical",lineHeight:1.5,textTransform:"none",fontWeight:500,letterSpacing:0}}/></label>
+        </div>
+        {preview&&<div style={{marginTop:14}}>
+          <button className="lnk" onClick={()=>setShowPrev(v=>!v)} style={{fontSize:12.5,fontWeight:700,color:"var(--ap-accent)",background:"none",border:"none",cursor:"pointer",padding:0}}>{showPrev?"Hide":"Preview"} the WhatsApp message for {firstK}</button>
+          {showPrev&&<div style={{marginTop:8,whiteSpace:"pre-wrap",fontSize:12.5,lineHeight:1.5,color:"var(--ap-ink)",background:"var(--bg-grn)",border:"1px solid var(--ap-line)",borderRadius:9,padding:"12px 14px"}}>{preview}</div>}
+        </div>}
+        {err&&<div role="alert" style={{marginTop:10,fontSize:12.5,color:"var(--tx-red)"}}>{err}</div>}
+      </div>
+      <div style={{position:"sticky",bottom:0,background:"var(--c-fff)",borderTop:"1px solid var(--ap-line)",padding:"12px 20px",display:"flex",gap:8,justifyContent:"flex-end",flexWrap:"wrap"}}>
+        {canEdit?<><button onClick={close} disabled={busy} className="adm-btn" style={{padding:"9px 14px"}}>Cancel</button><Btn onClick={save} disabled={busy||!dirty}>{busy?"Saving…":"Save test details"}</Btn></>
+          :<><span style={{fontSize:12,color:"var(--ap-muted)",alignSelf:"center"}}>The office sets the entrance test.</span><button onClick={onClose} className="adm-btn" style={{padding:"9px 14px"}}>Close</button></>}
+      </div>
+    </div>
+  </div>;
+}
+// ── Sending the entrance test details, one family at a time ──
+// The message is ready; one tap opens that parent's WhatsApp chat with it typed in, and the form records that the
+// details went out. A website can only PREPARE a WhatsApp message, never send it, so the office presses Send in
+// WhatsApp. Sending with no tap at all needs WhatsApp's paid Business API.
+function EntranceSendRun({rows,onSent,onClose}){
+  const n=rows.length;
+  const[idx,setIdx]=useState(0);
+  const[done,setDone]=useState({});
+  const[errs,setErrs]=useState({});
+  const[msgs,setMsgs]=useState(()=>{const m={};rows.forEach(r=>{m[r.id]=r.msg;});return m;});
+  const[touch]=useState(()=>{try{return !!(window.matchMedia&&window.matchMedia("(pointer:coarse)").matches);}catch(e){return false;}});
+  const[mode,setMode]=useState(()=>{try{return localStorage.getItem("ssic_wa_mode")==="app"?"app":"web";}catch(e){return "web";}});
+  const pickMode=m=>{setMode(m);try{localStorage.setItem("ssic_wa_mode",m);}catch(e){}};
+  const fin=idx>=n,cur=fin?null:rows[idx],wa=cur?_waNum(cur.phone):"",text=cur?(msgs[cur.id]||""):"";
+  const vals=Object.keys(done).map(k=>done[k]),sent=vals.filter(v=>v==="sent").length,skip=vals.filter(v=>v==="skip").length,errN=Object.keys(errs).length;
+  const href=!wa?"":touch?"https://wa.me/"+wa+"?text="+encodeURIComponent(text):mode==="app"?"whatsapp://send?phone="+wa+"&text="+encodeURIComponent(text):"https://web.whatsapp.com/send?phone="+wa+"&text="+encodeURIComponent(text);
+  const target=touch?"_blank":mode==="app"?undefined:"ssic_whatsapp";
+  const record=async row=>{try{await onSent(row,msgs[row.id]||"");setDone(x=>Object.assign({},x,{[row.id]:"sent"}));setErrs(x=>{const o=Object.assign({},x);delete o[row.id];return o;});}
+    catch(e){setDone(x=>Object.assign({},x,{[row.id]:"err"}));setErrs(x=>Object.assign({},x,{[row.id]:(e&&e.message)||"could not record"}));}};
+  // The link opens the chat first; the queue moves on a moment later, so the browser never follows the NEXT family's link.
+  const opened=()=>{const row=cur,at=idx;if(!row)return;setTimeout(()=>{record(row);setIdx(i=>i===at?i+1:i);},250);};
+  const skipCur=()=>{if(!cur)return;setDone(x=>Object.assign({},x,{[cur.id]:x[cur.id]==="sent"?"sent":"skip"}));setIdx(i=>i+1);};
+  const left=n-sent-skip;
+  const requestClose=()=>{if(!fin&&sent>0&&left>0&&!window.confirm("Stop here? "+left+" famil"+(left===1?"y has":"ies have")+" not been sent the details yet. The "+sent+" already sent stay recorded."))return;onClose();};
+  const waIcon=<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" style={{flex:"none"}}><path d="M12 2a10 10 0 0 0-8.6 15.07L2 22l5.05-1.32A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.18-1.14l-.3-.18-3 .78.8-2.92-.2-.31A8.2 8.2 0 1 1 12 20.2z"/><path d="M17.5 14.38c-.3-.15-1.74-.86-2-.95-.27-.1-.46-.15-.65.15-.19.29-.74.94-.9 1.13-.17.19-.33.21-.62.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.76-1.64-2.05-.17-.29-.02-.45.13-.59.13-.13.3-.34.44-.5.15-.17.2-.29.3-.48.1-.2.05-.37-.02-.51-.08-.15-.65-1.56-.89-2.13-.23-.56-.47-.48-.65-.49h-.55c-.19 0-.5.07-.76.36-.26.29-1 .98-1 2.38s1.03 2.76 1.17 2.95c.15.19 2.02 3.08 4.9 4.32.68.29 1.22.47 1.64.6.69.22 1.32.19 1.81.12.55-.08 1.7-.7 1.94-1.36.24-.67.24-1.24.17-1.36-.07-.12-.26-.19-.55-.34z"/></svg>;
+  return <div onClick={e=>{if(e.target===e.currentTarget)requestClose();}} style={{position:"fixed",inset:0,zIndex:9000,background:"rgba(8,12,20,.55)",display:"flex",alignItems:"flex-start",justifyContent:"center",padding:"4vh 14px",overflowY:"auto"}}>
+    <div onClick={e=>e.stopPropagation()} role="dialog" aria-label="Send entrance test details" style={{width:"100%",maxWidth:600,background:"var(--c-fff)",borderRadius:12,border:"1px solid var(--ap-line)",boxShadow:"0 24px 64px rgba(0,0,0,.4)",overflow:"hidden"}}>
+      <div style={{padding:"16px 20px",borderBottom:"1px solid var(--ap-line)",display:"flex",alignItems:"center",gap:12}}>
+        <div style={{width:38,height:38,borderRadius:9,background:"#25D366",color:"#fff",display:"grid",placeItems:"center",flex:"none"}}>{waIcon}</div>
+        <div style={{flex:1,minWidth:0}}><div style={{fontWeight:800,fontSize:15.5,color:"var(--ap-ink)"}}>Entrance test details</div>
+          <div style={{fontSize:12,color:"var(--ap-muted)"}}>{sent} sent · {skip} skipped · {left} left</div></div>
+        <button onClick={requestClose} aria-label="Close" style={{background:"none",border:"none",fontSize:22,lineHeight:1,color:"var(--ap-muted)",cursor:"pointer",width:36,height:36}}>×</button>
+      </div>
+      <div style={{height:4,background:"var(--c-f0)"}}><div style={{height:"100%",width:(n?Math.round((sent+skip)/n*100):0)+"%",background:"#25D366",transition:"width .2s"}}/></div>
+      {errN>0&&<div style={{margin:"12px 20px 0",padding:"9px 11px",borderRadius:7,background:"var(--bg-red)",color:"var(--tx-red)",fontSize:12.3,lineHeight:1.45,display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
+        <span style={{flex:1,minWidth:200}}>WhatsApp opened for {errN} famil{errN===1?"y":"ies"}, but the form could not record it: {Object.keys(errs).map(k=>errs[k])[0]}.</span>
+        <button className="adm-btn" onClick={()=>rows.filter(r=>errs[r.id]).forEach(record)}>Try again</button></div>}
+      {fin?<div style={{padding:"30px 24px",textAlign:"center"}}>
+          <div style={{width:46,height:46,borderRadius:"50%",background:"var(--bg-grn)",color:"var(--tx-grn)",display:"grid",placeItems:"center",margin:"0 auto 10px"}}><Icon name="check" size={22}/></div>
+          <div style={{fontWeight:800,fontSize:16,color:"var(--ap-ink)",marginBottom:4}}>All done</div>
+          <div style={{fontSize:13,color:"var(--ap-ink2)",marginBottom:18}}>{sent} famil{sent===1?"y":"ies"} sent the entrance test details{skip?" · "+skip+" skipped":""}.</div>
+          <div style={{display:"flex",gap:8,justifyContent:"center",flexWrap:"wrap"}}>
+            {skip>0&&<button className="adm-btn" style={{padding:"9px 15px"}} onClick={()=>{const f=rows.findIndex(r=>done[r.id]==="skip");setIdx(f<0?0:f);}}>Go back to skipped</button>}
+            <button onClick={onClose} style={{background:"var(--btn-pri-bg)",color:"var(--btn-pri-tx)",border:"none",borderRadius:6,padding:"9px 18px",fontSize:13,fontWeight:700,cursor:"pointer"}}>Done</button>
+          </div>
+        </div>
+      :<div style={{padding:"16px 20px"}}>
+          <div style={{fontSize:11,fontWeight:700,letterSpacing:.5,color:"var(--ap-muted)",textTransform:"uppercase",marginBottom:6}}>{idx+1} of {n}{done[cur.id]==="sent"?" · already sent":""}</div>
+          <div style={{display:"flex",alignItems:"baseline",gap:9,flexWrap:"wrap"}}>
+            <span style={{fontWeight:800,fontSize:17,color:"var(--ap-ink)"}}>{cur.name}</span><span style={{fontSize:12.5,color:"var(--ap-muted)"}}>{cur.meta}</span>
+          </div>
+          <div style={{fontSize:12.5,marginTop:3,color:wa?"var(--ap-ink2)":"var(--tx-org2)"}}>{wa?(cur.phone+(cur.father?" · "+cur.father:"")):"No valid mobile number on this form. Skip it, then correct the number with Edit."}</div>
+          {cur.note&&<div style={{fontSize:12,marginTop:6,color:"var(--tx-org2)",fontWeight:600}}>{cur.note}</div>}
+          <textarea value={text} onChange={e=>{const v=e.target.value;setMsgs(m=>Object.assign({},m,{[cur.id]:v}));}} rows={9} aria-label={"Message for "+cur.name}
+            style={{width:"100%",marginTop:11,border:"1px solid var(--ap-line2)",borderRadius:8,padding:"11px 13px",fontSize:12.8,lineHeight:1.5,fontFamily:"var(--ss-font)",color:"var(--ap-ink)",background:"var(--c-f7)",resize:"vertical",boxSizing:"border-box"}}/>
+          <div style={{display:"flex",gap:8,marginTop:12,flexWrap:"wrap"}}>
+            {wa?<a href={href} target={target} rel="noopener noreferrer" onClick={opened} style={{flex:"1 1 220px",display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8,background:"#25D366",color:"#fff",textDecoration:"none",borderRadius:8,padding:"12px 16px",fontSize:14,fontWeight:750,fontFamily:"var(--ss-font)"}}>{waIcon} Send on WhatsApp</a>:null}
+            <button onClick={skipCur} className="adm-btn" style={{padding:"12px 16px",fontSize:13}}>Skip</button>
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:10,marginTop:10,flexWrap:"wrap"}}>
+            {idx>0&&<button onClick={()=>setIdx(i=>Math.max(0,i-1))} style={{background:"none",border:"none",color:"var(--ap-muted)",fontSize:12,cursor:"pointer",padding:0}}>← Previous</button>}
+            <span style={{flex:1}}/>
+            {!touch&&<div style={{display:"flex",alignItems:"center",gap:6}}><span style={{fontSize:11.5,color:"var(--ap-muted)"}}>Opens in</span>
+              <div className="ap-subnav" style={{padding:2}}>{[["web","WhatsApp Web"],["app","WhatsApp app"]].map(([k,l])=><button key={k} className={"ap-pill"+(mode===k?" on":"")} style={{padding:"4px 10px",fontSize:11.5}} onClick={()=>pickMode(k)}>{l}</button>)}</div></div>}
+          </div>
+          <div style={{fontSize:11.5,color:"var(--ap-faint)",marginTop:8,lineHeight:1.45}}>WhatsApp opens with the message typed in. Press Send there, then come back: the next family is ready.</div>
+        </div>}
+      <div style={{borderTop:"1px solid var(--ap-line)",background:"var(--c-f7)",maxHeight:170,overflowY:"auto",padding:"6px 8px"}}>
+        {rows.map((r,i)=>{const s=done[r.id],on=i===idx&&!fin;return <button key={r.id} onClick={()=>setIdx(i)} style={{display:"flex",alignItems:"center",gap:9,width:"100%",textAlign:"left",background:on?"var(--c-fff)":"none",border:"none",borderRadius:6,padding:"6px 9px",cursor:"pointer",fontFamily:"var(--ss-font)"}}>
+          <span style={{width:9,height:9,borderRadius:"50%",flex:"none",background:s==="sent"?"#25D366":s==="skip"?"var(--tx-org)":s==="err"?"var(--tx-red)":"var(--c-d2)"}}/>
+          <span style={{fontSize:12.5,fontWeight:on?750:550,color:"var(--ap-ink)",flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{r.name}</span>
+          <span style={{fontSize:11.5,color:"var(--ap-muted)",whiteSpace:"nowrap"}}>{s==="sent"?"sent":s==="skip"?"skipped":s==="err"?"not recorded":r.meta.split(" · ")[0]}</span></button>;})}
+      </div>
+    </div>
+  </div>;
+}
 function Registration({user, registrationsDB, usersDB, setTab, session, feeCloseDB}){
   const[view,setView]=useState("list"); // 'list' | 'new'
   const blank={name:"",classSought:SCHOOL.classes[0],dob:"",gender:"",father:"",mother:"",contact:"",address:"",prevSchool:"",notes:"",source:"Walk-in",preferredContact:"WhatsApp",nextFollowUp:""};
@@ -5753,6 +6021,14 @@ function Registration({user, registrationsDB, usersDB, setTab, session, feeClose
   const[regForm,setRegForm]=useState({});
   const[regBusy,setRegBusy]=useState(false);
   const[regMsg,setRegMsg]=useState("");
+  const[q,setQ]=useState("");               // search: name, father, phone, form number
+  const[clsF,setClsF]=useState("");         // class filter
+  const[sel,setSel]=useState({});           // ticked families, by record id
+  const[entOpen,setEntOpen]=useState(false); // entrance test settings
+  const[entRun,setEntRun]=useState(null);   // the WhatsApp queue being sent
+  const[menu,setMenu]=useState(null);       // the open ⋯ menu: {id, rect}
+  const closeMenu=useCallback(()=>setMenu(null),[]);
+  useEffect(()=>{setSel(s=>Object.keys(s).length?{}:s);setClsF("");},[regSess]); // ticks and the class filter belong to one session
   const canEdit=!!user&&(user.role==="admin"||user.role==="office"); // VP sees the pipeline and exceptions but does not operate the admissions desk
   const isDir=!!user&&user.role==="admin";
   const canImp=canEdit;
@@ -5781,10 +6057,17 @@ function Registration({user, registrationsDB, usersDB, setTab, session, feeClose
     .filter(x=>x.open>0),[regs,regSess]);
   const isOpen=r=>(r.status||"pending")==="pending";
   const openAs=(r,k)=>isOpen(r)&&__regKind(r)===k;
-  const shown=filt==="all"?sessRegs:filt==="due"?sessRegs.filter(followDue):filt==="online"?sessRegs.filter(isOnline):filt==="payverify"?sessRegs.filter(payToVerify)
-    :filt==="enquiry"?sessRegs.filter(r=>openAs(r,"enquiry")):filt==="registered"?sessRegs.filter(r=>openAs(r,"registration")):sessRegs.filter(r=>(r.status||"pending")===filt);
+  // The entrance test settings for this session live in one document of the same collection (see __entranceId).
+  const entCfg=(registrationsDB.data||{})[__entranceId(regSess)]||null;
+  const entN=entCfg&&entCfg.classes?Object.keys(entCfg.classes).filter(k=>__entFor(entCfg,k)).length:0,entHas=entN>0;
+  const entTodo=r=>isOpen(r)&&__regKind(r)==="registration"&&["unsent","changed"].indexOf(__entStatus(r,entCfg).state)>=0;
+  const qn=String(q||"").trim().toLowerCase(),qd=qn.replace(/\D/g,"");
+  const matchQ=r=>!qn||[r.name,r.father,r.mother,__regNoOf(r),r.enqNo,r.webRef].some(v=>String(v||"").toLowerCase().indexOf(qn)>=0)||(qd.length>=3&&String(r.contact||"").replace(/\D/g,"").indexOf(qd)>=0);
+  const shown=(filt==="all"?sessRegs:filt==="due"?sessRegs.filter(followDue):filt==="online"?sessRegs.filter(isOnline):filt==="payverify"?sessRegs.filter(payToVerify):filt==="testtodo"?sessRegs.filter(entTodo)
+    :filt==="enquiry"?sessRegs.filter(r=>openAs(r,"enquiry")):filt==="registered"?sessRegs.filter(r=>openAs(r,"registration")):sessRegs.filter(r=>(r.status||"pending")===filt))
+    .filter(r=>matchQ(r)&&(!clsF||__entClass(r.classSought)===clsF));
   const counts={pending:sessRegs.filter(r=>(r.status||"pending")==="pending").length,due:sessRegs.filter(followDue).length,admitted:sessRegs.filter(r=>r.status==="admitted").length,rejected:sessRegs.filter(r=>r.status==="rejected").length,
-    enquiry:sessRegs.filter(r=>openAs(r,"enquiry")).length,registered:sessRegs.filter(r=>openAs(r,"registration")).length};
+    enquiry:sessRegs.filter(r=>openAs(r,"enquiry")).length,registered:sessRegs.filter(r=>openAs(r,"registration")).length,testtodo:sessRegs.filter(entTodo).length};
   // Registration money from this session's families, all of it and today's
   const feeSum=useMemo(()=>{var t=0,d=0,n=0;sessRegs.forEach(r=>{var x=__regFeeOf(r);if(!x)return;t+=x.amount;n++;if(x.date===_regToday)d+=x.amount;});return{total:t,today:d,n:n};},[sessRegs,_regToday]);
   const submit=async(andRegister)=>{
@@ -5905,10 +6188,84 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin:7px 0}th,td{bo
   };
   const openFollow=r=>{if(!canEdit)return;setFollowId(r.id);setFollowNote("");setFollowNext(r.nextFollowUp||"");setFollowStage(r.pipelineStage||"new");setFollowOutcome("Spoke to parent");setFollowOwner(r.assignedTo||user.name||"");setFollowPriority(r.priority||"normal");};
   const saveFollow=async()=>{var r=regs.find(x=>x.id===followId);if(!r||!canEdit)return;if(!followNote.trim()){if(window.__toast)window.__toast("Add a short follow-up note.","err");return;}if(followStage!=="ready to admit"&&!followNext){if(window.__toast)window.__toast("Set the next follow-up date so this family does not disappear from the desk.","err");return;}setFollowSaving(true);try{var now=new Date().toISOString(),hist=(r.followUps||[]).slice();hist.push({at:now,by:user.name||user.username,note:followNote.trim(),outcome:followOutcome,nextDate:followNext||"",stage:followStage});await registrationsDB.set(r.id,Object.assign({},__regNormalize(r),{followUps:hist,lastFollowUpAt:now,lastFollowUpBy:user.name||user.username,nextFollowUp:followStage==="ready to admit"?"":(followNext||""),pipelineStage:followStage,assignedTo:followOwner||user.name,priority:followPriority}));setFollowId("");setFollowNote("");setFollowNext("");setFollowStage("new");setFollowOwner("");setFollowPriority("normal");if(window.__toast)window.__toast("Follow-up saved · next action is owned.","ok");}catch(e){if(window.__toast)window.__toast("Could not save the follow-up.","err");}setFollowSaving(false);};
+  // ── The list (2026-12-08): search, class filter, ticking families, the entrance test and the ⋯ menu ──
+  const selectable=r=>canEdit&&isOpen(r)&&__regKind(r)==="registration";
+  const selList=sessRegs.filter(r=>sel[r.id]&&selectable(r));
+  const selShown=shown.filter(selectable),allSel=selShown.length>0&&selShown.every(r=>sel[r.id]),someSel=selShown.some(r=>sel[r.id]);
+  const todoShown=selShown.filter(entTodo);
+  const toggleAll=()=>setSel(s=>{const o=Object.assign({},s);selShown.forEach(r=>{if(allSel)delete o[r.id];else o[r.id]=true;});return o;});
+  const clsOpts=(()=>{const m={};sessRegs.forEach(r=>{const k=__entClass(r.classSought);if(k)m[k]=(m[k]||0)+1;});return Object.keys(m).sort(__entOrder).map(k=>[k,m[k]]);})();
+  const multiOwner=new Set(sessRegs.filter(isOpen).map(r=>r.assignedTo).filter(Boolean)).size>1; // the owner is shown only when more than one person owns families
+  const saveEntrance=async doc=>{const id=__entranceId(regSess),now=new Date().toISOString();
+    await registrationsDB.set(id,Object.assign({},doc,{updatedBy:user.name||user.username||"office",updatedAt:now}));
+    logAudit("entrance-test-setup","registrations",id,entCfg?{classes:Object.keys(entCfg.classes||{})}:null,{classes:Object.keys(doc.classes||{})});
+    if(window.__toast)window.__toast("Entrance test details saved for "+regSess+".","ok");};
+  // The families picked, one message each from their own class's date, time and syllabus. A class with no date is left out.
+  const startEntrance=list=>{if(!canEdit)return;const ok=[],noDate={};
+    list.forEach(r=>{const t=__entFor(entCfg,r.classSought);if(t)ok.push([r,t]);else{const k=__entClass(r.classSought)||"No class";noDate[k]=(noDate[k]||0)+1;}});
+    const nd=Object.keys(noDate).sort(__entOrder),ndN=nd.reduce((a,k)=>a+noDate[k],0);
+    if(!ok.length){if(window.__toast)window.__toast("Set the entrance test date for "+nd.join(", ")+" first.","err");setEntOpen(true);return;}
+    if(nd.length&&!window.confirm(nd.map(k=>k+" ("+noDate[k]+")").join(", ")+(nd.length===1?" has":" have")+" no entrance test date yet, so "+ndN+" form"+(ndN===1?" is":"s are")+" left out.\n\nSend the details to the other "+ok.length+"?"))return;
+    ok.sort((a,b)=>__entOrder(__entClass(a[0].classSought),__entClass(b[0].classSought))||String(a[0].name).localeCompare(String(b[0].name)));
+    setMenu(null);
+    setEntRun(ok.map(([r,t])=>{const s=__entStatus(r,entCfg),k=__entClass(r.classSought);return {id:r.id,name:r.name,father:r.father||"",phone:r.contact||"",
+      meta:k+" · "+(__regNoOf(r)||"no number")+" · test "+__entShort(t.date),test:{date:t.date,time:t.time||"",cls:k},
+      note:s.state==="sent"?"Already sent on "+__entShort(__isoLocalDay(s.s.sentAt))+".":s.state==="changed"?"Was told "+__entShort(s.s.date)+(s.s.time?" at "+__entTime(s.s.time):"")+". The test has moved, so send the new details.":"",
+      msg:__entMsg(r,t,entCfg,{school:SCHOOL_NAME,branch:BRANCH_LABEL,session:__regSession(r),regNo:__regNoOf(r)})};}));};
+  // Recorded on the family's own record, one field, so nothing else on the form can be overwritten.
+  const entSent=async row=>{await registrationsDB.patch(row.id,{testInfo:{date:row.test.date,time:row.test.time,cls:row.test.cls,sentAt:new Date().toISOString(),sentBy:user.name||user.username||"office",via:"WhatsApp"}});};
+  const waMsg=r=>"Hello, this is the admissions office at "+SCHOOL_NAME+" regarding "+r.name+"'s enquiry for "+(r.classSought||"admission")+".";
+  const menuItems=r=>{const open=isOpen(r),isReg=__regKind(r)==="registration",wa=_waNum(r.contact),items=[],danger=[];
+    if(canEdit)items.push({label:"Edit details",on:()=>startEdit(r)});
+    if(isOnline(r))items.push({label:"See the online form",on:()=>setFormId(r.id)});
+    if(canEdit&&open&&isReg&&__regFeeOf(r))items.push({label:"Print fee receipt",on:()=>printRegReceipt(r)});
+    if(canEdit&&open&&isReg&&__entFor(entCfg,r.classSought))items.push({label:"Send entrance test details",on:()=>startEntrance([r])});
+    if(canEdit&&open&&wa)items.push({label:"Call "+r.contact,href:"tel:+"+wa});
+    if(canEdit&&open&&isDir&&isReg&&r.regFee)danger.push({label:"Cancel registration",tone:"var(--tx-red)",on:()=>cancelRegistration(r)});
+    if(canEdit&&open)danger.push({label:"Close as lost / rejected",tone:"var(--tx-red)",on:()=>setStatus(r,"rejected")});
+    return items.length&&danger.length?items.concat(["-"],danger):items.concat(danger);};
+  const waSvg=sz=><svg viewBox="0 0 24 24" width={sz} height={sz} fill="currentColor" style={{flex:"none"}} aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.07L2 22l5.05-1.32A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.18-1.14l-.3-.18-3 .78.8-2.92-.2-.31A8.2 8.2 0 1 1 12 20.2z"/><path d="M17.5 14.38c-.3-.15-1.74-.86-2-.95-.27-.1-.46-.15-.65.15-.19.29-.74.94-.9 1.13-.17.19-.33.21-.62.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.76-1.64-2.05-.17-.29-.02-.45.13-.59.13-.13.3-.34.44-.5.15-.17.2-.29.3-.48.1-.2.05-.37-.02-.51-.08-.15-.65-1.56-.89-2.13-.23-.56-.47-.48-.65-.49h-.55c-.19 0-.5.07-.76.36-.26.29-1 .98-1 2.38s1.03 2.76 1.17 2.95c.15.19 2.02 3.08 4.9 4.32.68.29 1.22.47 1.64.6.69.22 1.32.19 1.81.12.55-.08 1.7-.7 1.94-1.36.24-.67.24-1.24.17-1.36-.07-.12-.26-.19-.55-.34z"/></svg>;
+  const dotsSvg=<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>;
+  const rowFor=r=>{const st=r.status||"pending",open=st==="pending",isReg=__regKind(r)==="registration",due=followDue(r),last=(r.followUps||[]).slice(-1)[0],wa=_waNum(r.contact);
+    const lab=open?(isReg?"registered":payToVerify(r)?"UPI to verify":"enquiry"):st,c=SST[lab==="registered"?"registered":(lab==="enquiry"||lab==="UPI to verify")?"pending":lab]||SST.pending;
+    const es=open&&isReg&&entHas?__entStatus(r,entCfg):null,stg=String(r.pipelineStage||"new"),showStage=open&&["new","application received"].indexOf(stg)<0;
+    const day=__isoLocalDay(r.at),canSel=selectable(r),items=menuItems(r);
+    const tTxt=!es?"":es.state==="sent"?"Test "+__entShort(es.t.date)+" · details sent ✓":es.state==="changed"?"Test moved to "+__entShort(es.t.date)+" · send again":es.state==="unsent"?"Test "+__entShort(es.t.date)+" · not sent yet":"No test date for "+__entClass(r.classSought);
+    const tCol=!es?"":es.state==="sent"?"var(--tx-grn)":es.state==="none"?"var(--ap-faint)":"var(--tx-org2)";
+    return <div key={r.id} className={"adm-row"+(canSel&&sel[r.id]?" sel":due?" due":"")}>
+      <div className="adm-chk">{canSel&&<input type="checkbox" checked={!!sel[r.id]} onChange={()=>setSel(s=>Object.assign({},s,{[r.id]:!s[r.id]}))} aria-label={"Select "+r.name}/>}</div>
+      <div className="adm-info">
+        <div className="adm-c1">
+          <div className="adm-name"><span style={{minWidth:0,overflowWrap:"anywhere"}}>{r.name}</span>{r.classSought?<span className="adm-cls">{__entClass(r.classSought)}</span>:null}</div>
+          <div className="adm-sub"><span className="adm-no">{__regNoOf(r)||"—"}</span> · {day?__entShort(day):"—"} · {r.source||"Walk-in"}</div>
+        </div>
+        <div className="adm-c2">
+          <div className="adm-par">{r.father||"—"}</div>
+          <div className="adm-sub">{r.contact||"no number"}{open?<> · <span style={due?{color:"var(--tx-org2)",fontWeight:700}:null}>{due?"Follow-up due":last?"Last contact "+__entShort(__isoLocalDay(last.at)):r.nextFollowUp?"Next call "+__entShort(r.nextFollowUp):"Not contacted yet"}</span></>:null}</div>
+        </div>
+        <div className="adm-c3">
+          <div style={{display:"flex",gap:5,flexWrap:"wrap",alignItems:"center"}}><span className="adm-pill" style={{background:c[1],color:c[0]}}>{lab}</span>{open&&r.priority==="urgent"?<span className="adm-pill" style={{background:"var(--bg-red)",color:"var(--tx-red)"}}>Urgent</span>:null}</div>
+          {isOnline(r)&&Number(r.payAmount||0)>0?<span className="adm-tag" style={{background:r.payVerified===true?"var(--bg-grn)":r.payIssue?"var(--bg-red)":"var(--bg-amb)",color:r.payVerified===true?"var(--tx-grn)":r.payIssue?"var(--tx-red)":"var(--tx-org2)"}}>₹{r.payAmount} UPI · {r.payVerified===true?"received":r.payIssue?"not found":"to verify"}</span>:null}
+          {r.regFee&&!r.regFee.cancelled&&isReg&&!(isOnline(r)&&r.regFee.online)?<span className="adm-tag" style={{background:"var(--ap-accent-soft)",color:"var(--ap-accent)"}}>{r.regFee.mode==="Waived"?"Fee waived":"₹"+Number(r.regFee.amount||0).toLocaleString("en-IN")+" "+r.regFee.mode} · {__entShort(r.regFee.date)}</span>:null}
+          {showStage||(multiOwner&&open)?<div className="adm-sub">{[showStage?stageLabel(stg):"",multiOwner&&open?(r.assignedTo||"Unassigned"):""].filter(Boolean).join(" · ")}</div>:null}
+          {es?<div className="adm-sub" style={{color:tCol,fontWeight:650}} title={es.s?"Sent "+__entShort(__isoLocalDay(es.s.sentAt))+(es.s.sentBy?" by "+es.s.sentBy:""):""}>{tTxt}</div>:null}
+        </div>
+      </div>
+      <div className="adm-act">
+        {canEdit&&open?(isReg?<button className="adm-btn ok" onClick={()=>setStatus(r,"admitted")}>Admit</button>
+          :payToVerify(r)?<button className="adm-btn warn" onClick={()=>setFormId(r.id)}>Verify UPI</button>
+          :<button className="adm-btn ok" onClick={()=>openRegister(r)} title={"Record the ₹"+__REG_FEE+" registration fee"}>Register</button>):null}
+        {canEdit&&open?<button className={"adm-btn "+(due?"hot":"soft")} onClick={()=>openFollow(r)}>Follow up</button>:null}
+        {canEdit&&open&&wa?<a className="adm-btn wa" href={"https://wa.me/"+wa+"?text="+encodeURIComponent(waMsg(r))} target="_blank" rel="noopener noreferrer" title={"WhatsApp "+r.contact} aria-label={"WhatsApp "+(r.father||r.name)}>{waSvg(16)}</a>:null}
+        {!canEdit?<span style={{fontSize:11.5,color:"var(--ap-muted)"}}>View only</span>:null}
+        {items.length?<button className="adm-btn ico" aria-label={"More for "+r.name} aria-haspopup="menu" aria-expanded={!!(menu&&menu.id===r.id)} onClick={e=>{const b=e.currentTarget.getBoundingClientRect();setMenu(m=>m&&m.id===r.id?null:{id:r.id,rect:{left:b.left,right:b.right,top:b.top,bottom:b.bottom}});}}>{dotsSvg}</button>:null}
+      </div>
+    </div>;};
   const printList=()=>{
-    const head=[{k:"no",l:"No."},{k:"type",l:"Stage"},{k:"name",l:"Name"},{k:"classSought",l:"Class"},{k:"father",l:"Father"},{k:"contact",l:"Contact"},{k:"fee",l:"Registration fee"}];
+    const head=[{k:"no",l:"No."},{k:"type",l:"Stage"},{k:"name",l:"Name"},{k:"classSought",l:"Class"},{k:"father",l:"Father"},{k:"contact",l:"Contact"},{k:"fee",l:"Registration fee"}].concat(entHas?[{k:"test",l:"Entrance test"}]:[]);
     const list=shown.map(r=>{var x=__regFeeOf(r),st=r.status||"pending";return Object.assign({},r,{no:__regNoOf(r),type:st==="pending"?(__regKind(r)==="registration"?"Registered":"Enquiry"):st==="admitted"?"Admitted":"Rejected",
-      fee:x?("₹"+x.amount.toLocaleString("en-IN")+" "+x.mode):(r.regFee&&r.regFee.mode==="Waived"&&!r.regFee.cancelled?"Waived":"")});});
+      fee:x?("₹"+x.amount.toLocaleString("en-IN")+" "+x.mode):(r.regFee&&r.regFee.mode==="Waived"&&!r.regFee.cancelled?"Waived":""),
+      test:(function(){var t=__regKind(r)==="registration"?__entFor(entCfg,r.classSought):null;return t?__entShort(t.date)+(t.time?" "+__entTime(t.time):""):"";})()});});
     let h=`<html><head><title>Admissions pipeline</title><meta charset="utf-8"><style>body{font-family:'Times New Roman',Georgia,serif;padding:24px}h1{font-size:19px;text-align:center;color:#0d1b2a;margin:0}.s{text-align:center;font-size:11px;color:#555;margin:2px 0 14px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ccc;padding:5px 8px;text-align:left}th{background:#eef1f8}</style></head><body><h1>STEPPING STONE INTER COLLEGE</h1><div class="s">Admissions pipeline · Session ${regSess} · ${list.length} record(s)</div><table><tr>${head.map(c=>`<th>${c.l}</th>`).join("")}</tr>${list.map(r=>`<tr>${head.map(c=>`<td>${r[c.k]==null?"":esc(r[c.k])}</td>`).join("")}</tr>`).join("")}</table></body></html>`;
     const w=window.open("","_blank");if(w){w.document.write(h);w.document.close();setTimeout(()=>w.print(),300);}
   };
@@ -5948,28 +6305,34 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin:7px 0}th,td{bo
       </div>
     </InsPanel>:<InsPanel title="Admissions pipeline" sub="Enquiry, then registration with the fee, then admission. Every open family keeps an owner, contact history and next action">
       {feeSum.n>0&&<div style={{fontSize:12.5,color:"var(--ap-ink2)",marginBottom:10}}>Registration fees for {regSess}: <b style={{color:"var(--ap-ink)"}}>{inr(feeSum.total)}</b> from {feeSum.n} famil{feeSum.n===1?"y":"ies"} · today <b style={{color:"var(--ap-ink)"}}>{inr(feeSum.today)}</b></div>}
-      <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginBottom:12}}>
-        {[["all","All "+regs.length],["due","Follow-up due "+counts.due]].concat(regs.some(isOnline)?[["online","Online forms "+regs.filter(isOnline).length],["payverify","UPI to verify "+regs.filter(payToVerify).length]]:[]).concat([["enquiry","Enquiries "+counts.enquiry],["registered","Registered "+counts.registered],["admitted","Admitted "+counts.admitted],["rejected","Rejected "+counts.rejected]]).map(([k,l])=><button key={k} className={"ap-pill"+(filt===k?" on":"")} onClick={()=>setFilt(k)}>{l}</button>)}
+      <div className="ap-subnav adm-pills" style={{marginBottom:12}}>
+        {[["all","All",sessRegs.length],["due","Follow-up due",counts.due,counts.due>0]].concat(sessRegs.some(isOnline)?[["online","Online forms",sessRegs.filter(isOnline).length],["payverify","UPI to verify",sessRegs.filter(payToVerify).length,sessRegs.some(payToVerify)]]:[]).concat([["enquiry","Enquiries",counts.enquiry],["registered","Registered",counts.registered]]).concat(entHas?[["testtodo","Test details to send",counts.testtodo,counts.testtodo>0]]:[]).concat([["admitted","Admitted",counts.admitted],["rejected","Rejected",counts.rejected]]).map(([k,l,n,hot])=><button key={k} className={"ap-pill"+(filt===k?" on":"")} onClick={()=>setFilt(k)}>{l}<span className={"adm-n"+(hot?" hot":"")}>{n}</span></button>)}
+      </div>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginBottom:10}}>
+        <div style={{position:"relative",flex:"1 1 220px",maxWidth:340}}>
+          <span style={{position:"absolute",left:10,top:0,bottom:0,display:"flex",alignItems:"center",color:"var(--ap-faint)",pointerEvents:"none"}}><Icon name="search" size={15}/></span>
+          <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search name, phone or form no." aria-label="Search forms" className="ss-input" style={{width:"100%",padding:"8px 10px 8px 32px",borderRadius:7,fontSize:12.8,boxSizing:"border-box"}}/>
+        </div>
+        <select value={clsF} onChange={e=>setClsF(e.target.value)} aria-label="Filter by class" className="ss-input" style={{padding:"8px 10px",borderRadius:7,fontSize:12.8}}>
+          <option value="">All classes</option>{clsOpts.map(([c,n])=><option key={c} value={c}>{c} · {n}</option>)}
+        </select>
         <div style={{flex:1}}/>
-        <button className="lnk" onClick={printList} disabled={!shown.length}><Icon name="print" size={16}/> Print</button>
-        {canImp&&<button className="lnk" onClick={()=>setImpOpen(true)} style={{marginLeft:8}}><Icon name="upload" size={16}/> Upload Excel</button>}
+        <button className="adm-btn" onClick={()=>setEntOpen(true)} title="Entrance test dates and syllabus for each class"><Icon name="calendar" size={14}/> Entrance test{entHas?" · "+entN+" class"+(entN===1?"":"es")+" set":""}</button>
+        <button className="adm-btn" onClick={printList} disabled={!shown.length} style={{opacity:shown.length?1:.5}}><Icon name="print" size={14}/> Print</button>
+        {canImp&&<button className="adm-btn" onClick={()=>setImpOpen(true)}><Icon name="upload" size={14}/> Upload Excel</button>}
       </div>
       {canImp&&<ImportModal open={impOpen} onClose={()=>setImpOpen(false)}><ImportRegistrations registrationsDB={registrationsDB} user={user} session={regSess}/></ImportModal>}
-      {shown.length===0?<div style={{padding:"28px 18px",textAlign:"center",color:"var(--c-94)",fontSize:13}}><div style={{width:46,height:46,borderRadius:12,background:"var(--ap-accent-soft)",color:"var(--ap-accent)",display:"grid",placeItems:"center",margin:"0 auto 11px"}}><Icon name="userplus" size={21}/></div><div style={{fontSize:15,fontWeight:750,color:"var(--ap-ink)"}}>{filt==="all"?"Start the admissions pipeline":"No enquiries in this view"}</div><div style={{marginTop:4,lineHeight:1.5}}>{filt==="all"?"Capture a walk-in or phone enquiry, or upload the office's existing Excel list.":"Choose another status or add a new enquiry."}</div>{filt==="all"&&<div style={{display:"flex",gap:8,justifyContent:"center",flexWrap:"wrap",marginTop:14}}><button onClick={openNewEnquiry} style={{border:"none",background:"var(--btn-pri-bg)",color:"#fff",borderRadius:6,padding:"9px 13px",fontSize:12.5,fontWeight:750,cursor:"pointer"}}>+ Capture enquiry</button>{canImp&&<button onClick={()=>setImpOpen(true)} style={{border:"1px solid var(--ap-line)",background:"var(--c-fff)",color:"var(--ap-ink2)",borderRadius:6,padding:"9px 13px",fontSize:12.5,fontWeight:700,cursor:"pointer"}}>Upload Excel</button>}<button onClick={()=>setTab("admission")} style={{border:"1px solid var(--ap-line)",background:"var(--c-fff)",color:"var(--ap-ink2)",borderRadius:6,padding:"9px 13px",fontSize:12.5,fontWeight:700,cursor:"pointer"}}>Direct admission →</button></div>}</div>:
-      <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse"}}>
-        <thead><tr><th style={th}>No.</th><th style={th}>Date</th><th style={th}>Name</th><th style={th}>Class</th><th style={th}>Parent</th><th style={th}>Contact</th><th style={th}>Status</th><th style={th}></th></tr></thead>
-        <tbody>{shown.map(r=>{const st=r.status||"pending",due=followDue(r),last=(r.followUps||[]).slice(-1)[0];return <tr key={r.id} style={{background:due?"color-mix(in srgb,var(--bg-amb) 55%,var(--c-fff))":undefined}}>
-          <td style={{...td,fontFamily:"var(--ss-font)",fontSize:11.5}}>{__regNoOf(r)||"—"}</td>
-          <td style={{...td,color:"var(--c-94)"}}>{r.at?fmtDate(r.at.slice(0,10)):"—"}<div style={{fontSize:10.5,color:"var(--ap-faint)",marginTop:2}}>{r.source||"Walk-in"}</div></td>
-          <td style={{...td,fontWeight:600}}>{r.name}<div style={{fontSize:10.5,color:r.priority==="urgent"?"var(--tx-red)":"var(--ap-muted)",marginTop:2}}>{stageLabel(r.pipelineStage)}{r.assignedTo?" · "+r.assignedTo:" · unassigned"}{r.priority==="urgent"?" · urgent":""}</div>{isOnline(r)&&Number(r.payAmount||0)>0&&<div style={{marginTop:4}}><span style={{fontSize:10.5,fontWeight:700,padding:"2px 7px",borderRadius:6,background:r.payVerified===true?"var(--bg-grn)":r.payIssue?"var(--bg-red)":"var(--bg-amb)",color:r.payVerified===true?"var(--tx-grn)":r.payIssue?"var(--tx-red)":"var(--tx-org2)"}}>₹{r.payAmount} UPI · {r.payVerified===true?"received":r.payIssue?"not found":"to verify"}</span></div>}{r.regFee&&!r.regFee.cancelled&&__regKind(r)==="registration"&&!(isOnline(r)&&r.regFee.online)&&<div style={{marginTop:4}}><span style={{fontSize:10.5,fontWeight:700,padding:"2px 7px",borderRadius:6,background:"var(--ap-accent-soft)",color:"var(--ap-accent)"}}>{r.regFee.mode==="Waived"?"Fee waived":"₹"+Number(r.regFee.amount||0).toLocaleString("en-IN")+" "+r.regFee.mode} · {fmtDate(r.regFee.date)}</span></div>}</td><td style={td}>{String(r.classSought||"").replace("Class ","")}</td>
-          <td style={td}>{r.father||"—"}</td><td style={{...td,color:"var(--c-64)"}}><div>{r.contact||"—"}</div>{st==="pending"&&<div style={{fontSize:10.5,color:due?"var(--tx-org2)":"var(--ap-faint)",fontWeight:due?700:500,marginTop:2}}>{due?"Follow-up due":last?("Last: "+fmtDate(String(last.at||"").slice(0,10))):(r.nextFollowUp?"Next: "+fmtDate(r.nextFollowUp):"Not contacted yet")}</div>}</td>
-          <td style={td}>{(()=>{const lab=st==="pending"?(__regKind(r)==="registration"?"registered":payToVerify(r)?"UPI to verify":"enquiry"):st,c=SST[lab==="registered"?"registered":lab==="enquiry"||lab==="UPI to verify"?"pending":lab]||SST.pending;return <span style={{background:c[1],color:c[0],padding:"2px 9px",borderRadius:8,fontSize:11,fontWeight:700,textTransform:"capitalize"}}>{lab}</span>;})()}</td>
-          <td style={{...td,textAlign:"right",whiteSpace:"nowrap"}}>{isOnline(r)&&<button onClick={()=>setFormId(r.id)} title="See the full online form" style={{background:"var(--ap-accent-soft)",color:"var(--ap-accent)",border:"none",borderRadius:6,padding:"5px 9px",fontSize:11.5,cursor:"pointer",fontWeight:700,marginRight:5}}>Form</button>}{canEdit?<div style={{display:"inline-flex",alignItems:"center",gap:5}}><button onClick={()=>startEdit(r)} title="Correct enquiry details" style={{background:"none",border:"1px solid var(--c-e6)",borderRadius:6,padding:"5px 8px",fontSize:11.5,cursor:"pointer",color:"var(--ap-ink2)"}}>Edit</button>{st==="pending"&&<>{__regKind(r)==="registration"
-            ?<><button onClick={()=>setStatus(r,"admitted")} style={{background:"var(--bg-grn)",color:"var(--tx-grn)",border:"none",borderRadius:6,padding:"5px 9px",fontSize:11.5,cursor:"pointer",fontWeight:600}}>Admit</button>{__regFeeOf(r)&&<button onClick={()=>printRegReceipt(r)} title="Print the registration fee receipt" aria-label="Print the registration fee receipt" style={{background:"none",border:"1px solid var(--c-e6)",borderRadius:6,padding:"4px 7px",cursor:"pointer",color:"var(--ap-ink2)",display:"inline-flex"}}><Icon name="print" size={13}/></button>}{isDir&&r.regFee&&<button onClick={()=>cancelRegistration(r)} title="Cancel this registration (Director only)" style={{background:"none",border:"1px solid var(--c-e6)",borderRadius:6,padding:"5px 8px",fontSize:11.5,cursor:"pointer",color:"var(--ap-ink2)"}}>Cancel reg.</button>}</>
-            :payToVerify(r)?<button onClick={()=>setFormId(r.id)} style={{background:"var(--bg-amb)",color:"var(--tx-org2)",border:"none",borderRadius:6,padding:"5px 9px",fontSize:11.5,cursor:"pointer",fontWeight:700}}>Verify UPI</button>
-            :<button onClick={()=>openRegister(r)} title={"Record the \u20b9"+__REG_FEE+" registration fee"} style={{background:"var(--bg-grn)",color:"var(--tx-grn)",border:"none",borderRadius:6,padding:"5px 9px",fontSize:11.5,cursor:"pointer",fontWeight:700}}>Register</button>}<button onClick={()=>openFollow(r)} style={{background:due?"var(--tx-org2)":"var(--ap-accent-soft)",color:due?"#fff":"var(--ap-accent)",border:"none",borderRadius:6,padding:"5px 9px",fontSize:11.5,cursor:"pointer",fontWeight:700}}>Follow up</button><CallWAButtons phone={r.contact} msg={"Hello, this is the admissions office at "+SCHOOL_NAME+" regarding "+r.name+"'s enquiry for "+(r.classSought||"admission")+"."}/><button onClick={()=>setStatus(r,"rejected")} style={{background:"none",border:"1px solid var(--c-e6)",borderRadius:6,padding:"5px 8px",fontSize:11.5,cursor:"pointer",color:"var(--tx-red)"}}>Reject</button></>}</div>:<span style={{fontSize:11.5,color:"var(--ap-muted)"}}>View only</span>}</td>
-        </tr>;})}</tbody>
-      </table></div>}
+      {canEdit&&selShown.length>0&&<div style={{display:"flex",alignItems:"center",gap:"6px 14px",flexWrap:"wrap",fontSize:12.5,color:"var(--ap-ink2)",margin:"0 2px 9px"}}>
+        <label style={{display:"inline-flex",alignItems:"center",gap:8,cursor:"pointer",fontWeight:650}}><input type="checkbox" ref={el=>{if(el)el.indeterminate=someSel&&!allSel;}} checked={allSel} onChange={toggleAll} style={{width:16,height:16,margin:0,accentColor:"var(--ap-accent)",cursor:"pointer"}}/>Select all {selShown.length} registered</label>
+        {entHas&&todoShown.length>0&&todoShown.length<selShown.length&&<button onClick={()=>setSel(s=>{const o=Object.assign({},s);selShown.forEach(r=>{delete o[r.id];});todoShown.forEach(r=>{o[r.id]=true;});return o;})} style={{background:"none",border:"none",padding:0,cursor:"pointer",color:"var(--ap-accent)",fontWeight:700,fontSize:12.5,fontFamily:"var(--ss-font)"}}>Select only the {todoShown.length} not sent the test details</button>}
+        {!someSel&&<span style={{color:"var(--ap-faint)"}}>Tick families to send them the entrance test date and syllabus on WhatsApp.</span>}
+      </div>}
+      {shown.length===0?(sessRegs.length>0&&(q||clsF)?<div style={{padding:"26px 18px",textAlign:"center",color:"var(--ap-muted)",fontSize:13}}>No forms match {q?<b style={{color:"var(--ap-ink)"}}>“{q}”</b>:null}{q&&clsF?" in ":""}{clsF?<b style={{color:"var(--ap-ink)"}}>{clsF}</b>:null} here.<div style={{marginTop:10}}><button className="adm-btn" onClick={()=>{setQ("");setClsF("");}}>Clear the search</button></div></div>
+      :<div style={{padding:"28px 18px",textAlign:"center",color:"var(--c-94)",fontSize:13}}><div style={{width:46,height:46,borderRadius:12,background:"var(--ap-accent-soft)",color:"var(--ap-accent)",display:"grid",placeItems:"center",margin:"0 auto 11px"}}><Icon name="userplus" size={21}/></div><div style={{fontSize:15,fontWeight:750,color:"var(--ap-ink)"}}>{filt==="all"?"Start the admissions pipeline":filt==="testtodo"?"Every registered family has the test details":"No enquiries in this view"}</div><div style={{marginTop:4,lineHeight:1.5}}>{filt==="all"?"Capture a walk-in or phone enquiry, or upload the office's existing Excel list.":filt==="testtodo"?"When a class's test date changes, the families who were told the old date show here again.":"Choose another status or add a new enquiry."}</div>{filt==="all"&&<div style={{display:"flex",gap:8,justifyContent:"center",flexWrap:"wrap",marginTop:14}}><button onClick={openNewEnquiry} style={{border:"none",background:"var(--btn-pri-bg)",color:"#fff",borderRadius:6,padding:"9px 13px",fontSize:12.5,fontWeight:750,cursor:"pointer"}}>+ Capture enquiry</button>{canImp&&<button onClick={()=>setImpOpen(true)} style={{border:"1px solid var(--ap-line)",background:"var(--c-fff)",color:"var(--ap-ink2)",borderRadius:6,padding:"9px 13px",fontSize:12.5,fontWeight:700,cursor:"pointer"}}>Upload Excel</button>}<button onClick={()=>setTab("admission")} style={{border:"1px solid var(--ap-line)",background:"var(--c-fff)",color:"var(--ap-ink2)",borderRadius:6,padding:"9px 13px",fontSize:12.5,fontWeight:700,cursor:"pointer"}}>Direct admission →</button></div>}</div>):
+      <div className="adm-list" style={{"--adm-act":canEdit?"262px":"150px","--adm-chk":canEdit?"22px":"0px"}}>
+        <div className="adm-head"><span/><div className="adm-hcols"><span>Student</span><span>Parent &amp; contact</span><span>Stage</span></div><span style={{textAlign:"right"}}>{canEdit?"Actions":""}</span></div>
+        {shown.map(rowFor)}
+      </div>}
     </InsPanel>}
     {formId&&(()=>{var r=regs.find(x=>x.id===formId);if(!r)return null;
       const row=(k,v)=>v?<div key={k} style={{display:"grid",gridTemplateColumns:"150px 1fr",gap:10,padding:"6px 0",borderTop:"1px solid var(--ap-line)",fontSize:12.5}}><div style={{color:"var(--ap-muted)"}}>{k}</div><div style={{color:"var(--ap-ink)",fontWeight:600,wordBreak:"break-word"}}>{v}</div></div>:null;
@@ -6026,6 +6389,14 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin:7px 0}th,td{bo
         {regMsg&&<div role="alert" style={{fontSize:12.5,color:"var(--tx-red)",marginTop:10}}>{regMsg}</div>}
         <div style={{display:"flex",gap:8,justifyContent:"flex-end",flexWrap:"wrap",position:"sticky",bottom:-20,margin:"16px -20px -20px",padding:"12px 20px 16px",background:"var(--c-fff)",borderTop:"1px solid var(--ap-line)",borderRadius:"0 0 10px 10px"}}><button onClick={close} disabled={regBusy} style={{border:"1px solid var(--ap-line)",background:"var(--c-fff)",color:"var(--ap-ink2)",borderRadius:6,padding:"9px 14px",fontSize:12.5,fontWeight:650,cursor:"pointer"}}>Cancel</button><Btn onClick={doRegister} disabled={regBusy}>{regBusy?"Saving…":waived?"Register (fee waived)":"Register & print receipt"}</Btn></div>
       </div></div>;})()}
+    {entOpen&&<EntranceTestSetup sess={regSess} cfg={entCfg} regs={sessRegs} canEdit={canEdit} onSave={saveEntrance} onClose={()=>setEntOpen(false)}/>}
+    {entRun&&<EntranceSendRun rows={entRun} onSent={entSent} onClose={()=>{setEntRun(null);setSel({});}}/>}
+    {menu&&(()=>{const r=regs.find(x=>x.id===menu.id),items=r?menuItems(r):[];return items.length?<AdmRowMenu anchor={menu.rect} items={items} onClose={closeMenu}/>:null;})()}
+    {view==="list"&&canEdit&&selList.length>0&&!entRun&&<div className="adm-bulk" role="region" aria-label="Selected forms">
+      <span style={{fontWeight:750,padding:"0 4px"}}>{selList.length} selected</span>
+      <button className="wa" onClick={()=>startEntrance(selList)}>{waSvg(16)} Send <span className="adm-bulk-long">entrance </span>test details</button>
+      <button className="x" onClick={()=>setSel({})}>Clear</button>
+    </div>}
     {followId&&(()=>{var r=regs.find(x=>x.id===followId);if(!r)return null;const mSt={width:"100%",marginTop:5,border:"1px solid var(--ap-line2)",borderRadius:7,padding:"9px 10px",fontSize:12.5,fontFamily:"var(--ss-font)",background:"var(--c-f7)",color:"var(--ap-ink)"};const mLbl={display:"block",fontSize:10.5,fontWeight:800,color:"var(--ap-muted)",textTransform:"uppercase",letterSpacing:.55,marginTop:11};return <div onClick={closeFollow} style={{position:"fixed",inset:0,zIndex:1200,background:"rgba(13,23,38,.55)",display:"grid",placeItems:"center",padding:16}}><div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:560,maxHeight:"92vh",overflowY:"auto",background:"var(--c-fff)",borderRadius:10,padding:20,boxShadow:"0 22px 65px rgba(0,0,0,.25)"}}><div style={{fontSize:17,fontWeight:800,color:"var(--ap-ink)"}}>Log admissions follow-up</div><div style={{fontSize:12.5,color:"var(--ap-muted)",marginTop:3}}>{r.name} · {r.classSought||"Class not selected"} · {r.contact}</div>{(r.followUps||[]).length>0&&<div style={{marginTop:13,maxHeight:130,overflowY:"auto",background:"var(--c-f7)",borderRadius:7,padding:"5px 11px"}}>{(r.followUps||[]).slice().reverse().slice(0,5).map((h,i)=><div key={i} style={{padding:"7px 0",borderTop:i?"1px solid var(--ap-line)":"none",fontSize:12,color:"var(--ap-ink2)"}}><div>{h.note}</div><div style={{fontSize:10.5,color:"var(--ap-faint)",marginTop:2}}>{fmtDate(String(h.at||"").slice(0,10))} · {h.by||"Office"}{h.outcome?" · "+h.outcome:""}{h.nextDate?" · next "+fmtDate(h.nextDate):""}</div></div>)}</div>}<label style={mLbl}>What happened</label><textarea value={followNote} onChange={e=>setFollowNote(e.target.value)} placeholder="What did the family say? What was promised?" autoFocus style={{...mSt,minHeight:76,resize:"vertical"}}/><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:9}}><label style={mLbl}>Outcome<select value={followOutcome} onChange={e=>setFollowOutcome(e.target.value)} style={mSt}>{["Spoke to parent","No answer","WhatsApp sent","Campus visit completed","Application received","Not interested"].map(x=><option key={x}>{x}</option>)}</select></label><label style={mLbl}>Pipeline stage<select value={followStage} onChange={e=>setFollowStage(e.target.value)} style={mSt}>{stageOpts.map(x=><option key={x} value={x}>{stageLabel(x)}</option>)}</select></label><label style={mLbl}>Owner<select value={followOwner} onChange={e=>setFollowOwner(e.target.value)} style={mSt}><option value="">Admissions desk</option>{ownerOpts.map(x=><option key={x}>{x}</option>)}</select></label><label style={mLbl}>Priority<select value={followPriority} onChange={e=>setFollowPriority(e.target.value)} style={mSt}><option value="normal">Normal</option><option value="urgent">Urgent</option><option value="low">Low</option></select></label></div><label style={mLbl}>Next follow-up {followStage==="ready to admit"?"(not needed)":"*"}</label><input type="date" min={_regToday} disabled={followStage==="ready to admit"} value={followStage==="ready to admit"?"":followNext} onChange={e=>setFollowNext(e.target.value)} style={{...mSt,opacity:followStage==="ready to admit"?.55:1}}/><div style={{display:"flex",gap:8,justifyContent:"flex-end",marginTop:16}}><button onClick={closeFollow} style={{border:"1px solid var(--ap-line)",background:"var(--c-fff)",color:"var(--ap-ink2)",borderRadius:6,padding:"9px 14px",fontSize:12.5,fontWeight:650,cursor:"pointer"}}>Cancel</button><button onClick={saveFollow} disabled={followSaving} style={{border:"none",background:"var(--btn-pri-bg)",color:"#fff",borderRadius:6,padding:"9px 16px",fontSize:12.5,fontWeight:750,cursor:"pointer",opacity:followSaving?.6:1}}>{followSaving?"Saving…":"Save & own next action"}</button></div></div></div>;})()}
   </div>;
 }

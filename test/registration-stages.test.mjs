@@ -94,7 +94,8 @@ ok('no date gives no year',                             __sessOfDate('') === '')
 // ── what the screens ship: read out of the source, so a refactor cannot drop it
 const has = re => re.test(src);
 ok('Admit refuses an enquiry',                         has(/if\(__regKind\(r\)!=="registration"\)\{window\.__toast&&window\.__toast\("Register "\+r\.name\+" first/));
-ok('Admit is offered only on a registration',          has(/\{__regKind\(r\)==="registration"\s*\?<><button onClick=\{\(\)=>setStatus\(r,"admitted"\)\}/));
+ok('Admit is offered only on a registration',          has(/isReg=__regKind\(r\)==="registration"/) && has(/canEdit&&open\?\(isReg\?<button className="adm-btn ok" onClick=\{\(\)=>setStatus\(r,"admitted"\)\}>Admit<\/button>/)
+                                                       && (src.match(/setStatus\(r,"admitted"\)/g) || []).length === 1);
 ok('a new enquiry gets an ENQ number, no REG number',  has(/const enqNo=__regNextNo\(sessRegs,regSess,"enquiry"\);/) && has(/Object\.assign\(\{\},f,\{kind:"enquiry",enqNo,session:regSess,/));
 ok('registering takes the next REG number',            has(/regNo=__regNextNo\(regs,sess,"registration"\)/));
 ok('a fee is refused while today is closed',           has(/if\(!waived&&dayClosed\(day\)\)/) && has(/if\(ok&&dayClosed\(today\(\)\)\)/));
