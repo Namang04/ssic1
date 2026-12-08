@@ -89,7 +89,9 @@ ok('the filled syllabus goes into the message',   __entMsg({ name: 'A', classSou
 const fill = (src.match(/const fillSchool=\(\)=>\{[\s\S]*?\n  const close=/) || [''])[0];
 ok('filling never saves or sends by itself',     fill.length > 0 && !/onSave|registrationsDB|patch\(|set\(/.test(fill.replace(/setD\(|setFillMsg\(/g, '')));
 ok('only someone who can edit sees the fill button', has(/\{canEdit&&sylKs\.length>0&&<div/));
-ok('typed syllabus is replaced only after asking', /window\.confirm\("Replace the syllabus already typed for "/.test(fill));
+ok('typed syllabus is replaced only after asking', /const keep=typed\.length&&!window\.confirm\(/.test(fill) && /const todo=sylLeft\.filter\(k=>!\(keep&&sylTxt\(k\)\)\)/.test(fill));
+ok('the 8 Dec changes are in (Class 6 Science starts with Force, Class 9 SST has metals)', SY['Class 6'].subjects.find(x => x[0] === 'Science')[1].indexOf('Force, solutions') === 0 && SY['Class 9'].subjects.find(x => x[0] === 'Social Science')[1].indexOf('metals and their uses') > 0 && SY['Class 4'].subjects.find(x => x[0] === 'Maths')[1].indexOf('ordinal numbers (position)') > 0);
+ok('an earlier filled version is recognised by its opening line', has(/const sylOld=k=>\{const c=__ENT_SCHOOL_SYL\.classes\[k\];return !!c&&sylTxt\(k\)\.indexOf\("Duration: "\+c\.time\+" · Maximum marks: "\+c\.marks\+"\\n"\)===0;\}/));
 
 console.log('\n  ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
