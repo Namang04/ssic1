@@ -74,24 +74,31 @@ ok('a class without a date is left out, never sent a blank date', has(/list\.for
 ok('the VP cannot send or change the test',      has(/\{view==="list"&&canEdit&&selList\.length>0&&!entRun&&<div className="adm-bulk"/) && has(/const saveEntrance=async doc=>/) && has(/onClick=\{save\} disabled=\{busy\|\|!dirty\}/) && has(/const save=async\(\)=>\{if\(!canEdit\|\|busy\)return;/));
 ok('Cancel registration stays Director-only',    has(/if\(canEdit&&open&&isDir&&isReg&&r\.regFee\)danger\.push\(\{label:"Cancel registration"/));
 
-// ── the school's own entrance syllabus (Entrance Syllabus 2026-27) ──
+// ── the school's own entrance syllabus (Entrance Syllabus 2027-28) ──
 const SY = __ENT_SCHOOL_SYL.classes;
+ok('labelled as the 2027-28 syllabus',            __ENT_SCHOOL_SYL.label === 'Entrance Syllabus 2027-28');
 ok('the school syllabus covers UKG and Classes 1 to 9', Object.keys(SY).join(',') === 'UKG,Class 1,Class 2,Class 3,Class 4,Class 5,Class 6,Class 7,Class 8,Class 9');
 ok('every class is out of 100',                  Object.values(SY).every(c => c.marks === 100));
-ok('UKG to Class 5: 1 hour; Classes 6 to 9: 1 hour 30 minutes', ['UKG','Class 1','Class 2','Class 3','Class 4','Class 5'].every(k => SY[k].time === '1 hour') && ['Class 6','Class 7','Class 8','Class 9'].every(k => SY[k].time === '1 hour 30 minutes'));
-ok('subjects as in the files (EVS in Class 1, Social Science from Class 5)', SY['Class 1'].subjects.map(x => x[0]).join() === 'English,Hindi,Maths,EVS' && SY['Class 5'].subjects.length === 5 && SY['Class 4'].subjects.every(x => x[0] !== 'Social Science'));
+ok('UKG to Class 3: 1 hour; Classes 4 to 9: 1 hour 30 minutes', ['UKG','Class 1','Class 2','Class 3'].every(k => SY[k].time === '1 hour') && ['Class 4','Class 5','Class 6','Class 7','Class 8','Class 9'].every(k => SY[k].time === '1 hour 30 minutes'));
+ok('UKG: English, Hindi, Maths',                  SY['UKG'].subjects.map(x => x[0]).join() === 'English,Hindi,Maths');
+ok('Classes 1 to 5: English, Hindi, Maths, EVS (no Science or Social Science)', ['Class 1','Class 2','Class 3','Class 4','Class 5'].every(k => SY[k].subjects.map(x => x[0]).join() === 'English,Hindi,Maths,EVS'));
+ok('Classes 6 to 9: English, Hindi, Maths, Science, Social Science', ['Class 6','Class 7','Class 8','Class 9'].every(k => SY[k].subjects.map(x => x[0]).join() === 'English,Hindi,Maths,Science,Social Science'));
 const s9 = __entSchoolSyl('IX');
-ok('Class 9 text: duration first, then each subject', s9 === __entSchoolSyl('Class 9') && s9.indexOf('Duration: 1 hour 30 minutes · Maximum marks: 100\n') === 0 && s9.indexOf('*Social Science:* Constitution of India') > 0);
-ok('Hindi is real Unicode, not the PDF\'s broken font', s9.indexOf('विलोम, पर्यायवाची, अनेक शब्दों के लिए एक शब्द') > 0);
-ok('UKG carries its pencil-box note',            __entSchoolSyl('UKG').endsWith('Note: Child must bring his/her pencil box and colour box.'));
+ok('Class 9 text: duration first, then each subject', s9 === __entSchoolSyl('Class 9') && s9.indexOf('Duration: 1 hour 30 minutes · Maximum marks: 100\n*English:* Reading passage') === 0 && s9.indexOf('*Social Science:* Revolt of 1857') > 0);
+ok('Hindi is real Unicode, not the PDF\'s broken font', s9.indexOf('अपठित गद्यांश, संधि, समास, भाववाचक संज्ञा') > 0);
+ok('UKG carries its pencil-box note, and only UKG has a note', __entSchoolSyl('UKG').endsWith('Note: Child must bring his/her pencil box and colour box.') && Object.keys(SY).filter(k => SY[k].note).join() === 'UKG');
 ok('a class the school gave no syllabus for gets nothing', __entSchoolSyl('Class 10') === '' && __entSchoolSyl('LKG') === '' && __entSchoolSyl('') === '');
 ok('the filled syllabus goes into the message',   __entMsg({ name: 'A', classSought: 'Class 6' }, { date: '2026-12-19', time: '09:00', syllabus: __entSchoolSyl('Class 6') }, cfg, {}).indexOf('*Syllabus*\nDuration: 1 hour 30 minutes') > 0);
 const fill = (src.match(/const fillSchool=\(\)=>\{[\s\S]*?\n  const close=/) || [''])[0];
 ok('filling never saves or sends by itself',     fill.length > 0 && !/onSave|registrationsDB|patch\(|set\(/.test(fill.replace(/setD\(|setFillMsg\(/g, '')));
 ok('only someone who can edit sees the fill button', has(/\{canEdit&&sylKs\.length>0&&<div/));
 ok('typed syllabus is replaced only after asking', /const keep=typed\.length&&!window\.confirm\(/.test(fill) && /const todo=sylLeft\.filter\(k=>!\(keep&&sylTxt\(k\)\)\)/.test(fill));
-ok('the 8 Dec changes are in (Class 6 Science starts with Force, Class 9 SST has metals)', SY['Class 6'].subjects.find(x => x[0] === 'Science')[1].indexOf('Force, solutions') === 0 && SY['Class 9'].subjects.find(x => x[0] === 'Social Science')[1].indexOf('metals and their uses') > 0 && SY['Class 4'].subjects.find(x => x[0] === 'Maths')[1].indexOf('ordinal numbers (position)') > 0);
-ok('an earlier filled version is recognised by its opening line', has(/const sylOld=k=>\{const c=__ENT_SCHOOL_SYL\.classes\[k\];return !!c&&sylTxt\(k\)\.indexOf\("Duration: "\+c\.time\+" · Maximum marks: "\+c\.marks\+"\\n"\)===0;\}/));
+ok('the 2027-28 wording is in (Class 2 EVS, Class 6 Science, Class 8 Maths)', SY['Class 2'].subjects.find(x => x[0] === 'EVS')[1].indexOf('days of the week, the sun') > 0 && SY['Class 6'].subjects.find(x => x[0] === 'Science')[1].indexOf('Senses of animals') === 0 && SY['Class 8'].subjects.find(x => x[0] === 'Maths')[1] === 'Integers, fractions and decimals, mean (average), simple equations, angles and triangles, area of a rectangle, word problem.');
+const sylOldSrc = (src.match(/const sylOld=k=>(.*);\n/) || [, ''])[1];
+ok('an earlier filled version is recognised by its opening line', sylOldSrc === '!!__ENT_SCHOOL_SYL.classes[k]&&/^Duration: [^\\n]+ · Maximum marks: \\d+\\n/.test(sylTxt(k))');
+const oldRe = /^Duration: [^\n]+ · Maximum marks: \d+\n/;
+ok('…including Class 4 and 5 text saved when they were 1 hour', oldRe.test('Duration: 1 hour · Maximum marks: 100\n*English:* Unseen passage, plurals') && oldRe.test('Duration: 1 hour 30 minutes · Maximum marks: 100\n*Maths:* x'));
+ok('…but not a syllabus typed by hand',           !oldRe.test('English: Grammar\nMaths: Chapters 1-5') && !oldRe.test('Duration: 1 hour · Maximum marks: 100'));
 
 console.log('\n  ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
