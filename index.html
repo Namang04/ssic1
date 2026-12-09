@@ -6204,7 +6204,7 @@ function RegTransfer({regs,numRegs,sess,user,registrationsDB,feeCloseDB,onClose}
           </div></div></div>;})}</div></div>}
       {plan&&!blocked&&plan.rows.some(x=>x.twin)&&note("amb","A family marked “Looks like … already here” may be in this app twice after the import. If so, stop and send the file again from "+t.from.where+" without that family.","twin")}
       {plan&&!blocked&&plan.rows.some(x=>x.closed)&&note("amb","A cash book day marked closed will show more money than was counted that day, because the fee is added to the day it was paid.","closed")}
-      {plan&&plan.allHere&&!plan.sameStore&&!plan.wrongCampus&&note("grn",<span>All {plan.rows.length} form{plan.rows.length===1?" is":"s are"} here. Confirmation code: <b style={{fontSize:17,letterSpacing:1.5,fontFamily:"var(--ss-mono, monospace)"}}>{__xferCode(t)}</b><br/>Type it in the {t.from.where} app, at Move forms → 3 · Finish sending, to take them off that campus's list.</span>,"code")}
+      {plan&&plan.allHere&&!plan.sameStore&&!plan.wrongCampus&&note("grn",<span>All {plan.rows.length} form{plan.rows.length===1?" is":"s are"} here. Confirmation code: <b style={{fontSize:17,letterSpacing:1.5,fontFamily:"var(--ss-mono, monospace)",whiteSpace:"nowrap"}}>{__xferCode(t)}</b><br/>Type it in the {t.from.where} app, at Move forms → 3 · Finish sending, to take them off that campus's list.</span>,"code")}
     </>;
     foot=<Btn onClick={doImport} disabled={blocked||rBusy}>{rBusy?"Bringing in…":plan&&plan.todo?"Bring in "+plan.todo+" form"+(plan.todo===1?"":"s"):"Bring in"}</Btn>;
   }else{
