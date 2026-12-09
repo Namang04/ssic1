@@ -96,8 +96,8 @@ const has = re => re.test(src);
 ok('Admit refuses an enquiry',                         has(/if\(__regKind\(r\)!=="registration"\)\{window\.__toast&&window\.__toast\("Register "\+r\.name\+" first/));
 ok('Admit is offered only on a registration',          has(/isReg=__regKind\(r\)==="registration"/) && has(/canEdit&&open\?\(isReg\?<button className="adm-btn ok" onClick=\{\(\)=>setStatus\(r,"admitted"\)\}>Admit<\/button>/)
                                                        && (src.match(/setStatus\(r,"admitted"\)/g) || []).length === 1);
-ok('a new enquiry gets an ENQ number, no REG number',  has(/const enqNo=__regNextNo\(sessRegs,regSess,"enquiry"\);/) && has(/Object\.assign\(\{\},f,\{kind:"enquiry",enqNo,session:regSess,/));
-ok('registering takes the next REG number',            has(/regNo=__regNextNo\(regs,sess,"registration"\)/));
+ok('a new enquiry gets an ENQ number, no REG number',  has(/const enqNo=__regNextNo\(numRegs,regSess,"enquiry"\);/) && has(/Object\.assign\(\{\},f,\{kind:"enquiry",enqNo,session:regSess,/));
+ok('registering takes the next REG number',            has(/regNo=__regNextNo\(numRegs,sess,"registration"\)/));
 ok('a fee is refused while today is closed',           has(/if\(!waived&&dayClosed\(day\)\)/) && has(/if\(ok&&dayClosed\(today\(\)\)\)/));
 ok('approval files the fee under today',               has(/regFee:\{amount:Number\(r\.payAmount\)\|\|0,mode:"UPI",ref:String\(r\.payRef\|\|""\),date:today\(\)/));
 ok('the Day Book reads the running year',              has(/const regRows=__regFeesOn\(registrationsDB&&registrationsDB\.data,ledDate,session\);/));

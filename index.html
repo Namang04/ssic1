@@ -5769,7 +5769,7 @@ function __regFeeOf(r){if(!r)return null;var f=r.regFee;
 // can never make two families share one. A cancelled registration keeps its number out of use.
 function __regNextNo(regs,sess,kind){var pfx=kind==="enquiry"?__enqPrefix(sess):__regPrefix(sess),m=0;
   (regs||[]).forEach(function(r){if(!r||__regSession(r)!==sess)return;
-    var nos=kind==="enquiry"?[r.enqNo,__regIsLegacyDesk(r)?__regNoOf(r):""]:[__regKind(r)==="registration"?r.regNo:"",r.cancelledRegNo];
+    var nos=(kind==="enquiry"?[r.enqNo,__regIsLegacyDesk(r)?__regNoOf(r):""]:[__regKind(r)==="registration"?r.regNo:"",r.cancelledRegNo]).concat(Array.isArray(r.retiredNos)?r.retiredNos:[]);
     nos.forEach(function(n){n=String(n||"");if(n.indexOf(pfx)!==0)return;var mm=n.match(/(\d+)\s*$/);var k=mm?parseInt(mm[1],10):0;if(k>m)m=k;});});
   return pfx+String(m+1).padStart(4,"0");}
 // A record saved from today on carries its kind and numbers explicitly; an old desk record is converted on save.
@@ -6018,6 +6018,237 @@ function EntranceSendRun({rows,onSent,onClose}){
     </div>
   </div>;
 }
+// ── Moving forms between campus apps (2026-12-09) ──
+// Every campus runs its own app with its own database, so a form taken at the wrong desk travels as a FILE. The
+// sending campus downloads it (nothing changes there yet); the receiving campus imports it and is shown a code; only
+// with that code does the sending campus take the forms off its own list, so a form can never be dropped on the way.
+// A moved form is never deleted: its document keeps the whole record under `moved`, but has no `name` (so no list,
+// count or dashboard reads it as a family), no fee (so it leaves this campus's Day Book) and `retiredNos` (so its
+// numbers are never given to another family here). Arriving forms take the receiving campus's next numbers; the old
+// ones stay under `movedFrom`, where search still finds them, because that is what the parent's receipt says.
+var __XFER_KIND="ssic-admissions-transfer";
+var __XFER_CAMPUSES=[["greencity","Greencity"],["surajkund","Surajkund"],["maniram","Maniram"],["allgirls","All Girls"]];
+var __XFER_APPS={"steppingstone-32aaf":"greencity","steppingstonesurajkund":"surajkund","stepping-stone-maniram":"maniram"};
+function __xferCampusOf(label){var l=String(label||"").toLowerCase().replace(/\s+/g," ");
+  var hit=__XFER_CAMPUSES.filter(function(c){return l.indexOf(c[1].toLowerCase())>=0||l.indexOf(c[0])>=0;})[0];return hit?hit[0]:"";}
+function __xferCampusName(id){var hit=__XFER_CAMPUSES.filter(function(c){return c[0]===id;})[0];return hit?hit[1]:String(id||"");}
+// Which campus's forms are on screen, and in whose app: the Greencity app can also show another campus's forms.
+function __xferWhere(s){var n=__xferCampusName(s.campus);return s.app&&s.app!==s.campus?n+" (in the "+__xferCampusName(s.app)+" app)":n;}
+function __xferSelf(){var w=typeof window!=="undefined"?window:{},p="";try{p=(w.__db&&w.__db.app&&w.__db.app.options&&w.__db.app.options.projectId)||"";}catch(e){}
+  var label=String((typeof BRANCH_LABEL!=="undefined"&&BRANCH_LABEL)||"");
+  return {campus:__xferCampusOf(label)||String(w.__currentBranch||"greencity"),label:label,project:p||String((w.location&&w.location.host)||""),store:_bcoll("registrations"),app:__XFER_APPS[p]||""};}
+// The code the receiving campus shows once every form in the file is there, and the sending campus asks for.
+function __xferCode(t){var ids=((t&&t.records)||[]).map(function(r){return String(r&&r.id);}).sort().join("|"),s=String((t&&t.id)||"")+"#"+ids,h=2166136261;
+  for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}
+  var A="ABCDEFGHJKMNPQRSTUVWXYZ23456789",o="";for(var j=0;j<6;j++){o+=A.charAt(h%31);h=Math.floor(h/31);}return o.slice(0,3)+"-"+o.slice(3);}
+function __xferCodeMatch(t,typed){return String(typed||"").toUpperCase().replace(/[^A-Z0-9]/g,"")===__xferCode(t).replace("-","");}
+function __xferMovable(r){return !!r&&!!String(r.name||"").trim()&&!r.movedTo&&String(r.status||"pending")!=="admitted";}
+function __xferBuild(recs,from,to,who,now,tid){return {kind:__XFER_KIND,v:1,id:tid,at:now,by:who,from:from,to:to,records:(recs||[]).map(function(r){return JSON.parse(JSON.stringify(r));})};}
+function __xferParse(txt){var t=null;try{t=JSON.parse(String(txt||""));}catch(e){}
+  if(!t||t.kind!==__XFER_KIND||!t.id||!t.from||!t.to||!Array.isArray(t.records))return {err:"This is not a forms file made with the school app's Move forms button."};
+  if(!t.records.length)return {err:"This file has no forms in it."};
+  var bad=t.records.filter(function(r){return !r||!r.id||String(r.id).indexOf("__")===0||!String(r.name||"").trim();}).length;
+  if(bad)return {err:"The file is damaged: "+bad+" of its forms have no name or no id."};
+  var seen={},dup=t.records.filter(function(r){if(seen[r.id])return true;seen[r.id]=1;return false;}).length;
+  if(dup)return {err:"The file is damaged: a form appears in it twice."};
+  return {t:t};}
+// This campus's numbers for arriving forms, oldest first, each one reserved before the next is worked out.
+function __xferNumber(list,pool){pool=(pool||[]).slice();
+  return (list||[]).map(function(o){var sess=__regSession(o),n={};
+    if(__regKind(o)==="registration")n.regNo=__regNextNo(pool,sess,"registration");
+    if(o.enqNo)n.enqNo=__regNextNo(pool,sess,"enquiry");
+    pool.push({session:sess,retiredNos:[n.regNo,n.enqNo].filter(Boolean)});return n;});}
+// The form as the receiving campus stores it: the same family, fee and history, with this campus's numbers. The old
+// campus's numbers, its entrance-test message and any number it retired go under movedFrom.
+function __xferIncoming(r,t,n,who,now){var o=__regNormalize(JSON.parse(JSON.stringify(r)));delete o.id;n=n||{};
+  var mf={campus:String((t.from&&t.from.where)||""),id:String(r.id),transfer:String(t.id),at:now,by:who};
+  if(__regKind(o)==="registration"&&o.regNo&&n.regNo){mf.regNo=o.regNo;o.regNo=n.regNo;}
+  if(o.enqNo&&n.enqNo){mf.enqNo=o.enqNo;o.enqNo=n.enqNo;}
+  ["cancelledRegNo","oldRegNo","testInfo"].forEach(function(k){if(o[k]!==undefined){mf[k]=o[k];delete o[k];}});
+  if(o.movedFrom)mf.earlier=o.movedFrom;
+  o.movedFrom=mf;return o;}
+// What stays behind at the sending campus: the whole record under `moved`, no name, no fee, and as retiredNos exactly
+// the numbers __regNextNo counted for it, so the series here carries on as if the form were still on the list.
+function __xferTombstone(cur,t,who,now){var keep=JSON.parse(JSON.stringify(cur||{}));delete keep.id;
+  var nos=[__regKind(keep)==="registration"?keep.regNo:"",keep.cancelledRegNo,keep.enqNo,__regIsLegacyDesk(keep)?__regNoOf(keep):""].filter(function(x,i,a){return !!x&&/^(REG|ENQ)\//.test(String(x))&&a.indexOf(x)===i;});
+  return {session:__regSession(keep),retiredNos:nos,movedTo:{campus:String((t.to&&t.to.where)||""),transfer:String(t.id),at:now,by:who,name:String(keep.name||""),no:__regNoOf(keep)},moved:keep};}
+// The parts of a form that must not have changed between making the file and taking the form off this campus.
+function __xferSig(r){r=r||{};var f=r.regFee||{};return [__regKind(r),__regNoOf(r),String(r.status||"pending"),String(r.name||""),Number(f.amount)||0,String(f.date||""),f.cancelled?1:0,r.payVerified===true?1:0].join("|");}
+function RegTransfer({regs,numRegs,sess,user,registrationsDB,feeCloseDB,onClose}){
+  const self=useMemo(()=>__xferSelf(),[]);
+  const where=__xferWhere(self);
+  const who=user.name||user.username||"Director";
+  const[mode,setMode]=useState("send");
+  const targets=__XFER_CAMPUSES.filter(c=>!(c[0]===self.campus&&(!self.app||self.app===self.campus)));
+  const[to,setTo]=useState(()=>((targets.find(c=>c[0]==="surajkund")||targets[0]||[""])[0]));
+  const data=registrationsDB.data||{};
+  const closedDay=d=>{const c=feeCloseDB&&feeCloseDB.data&&feeCloseDB.data[safeId(__sessOfDate(d)+"_"+d)];return !!(c&&c.status==="closed");};
+  const readFile=(f,cb)=>{if(!f)return;const fr=new FileReader();fr.onload=()=>cb(String(fr.result||""),f.name);fr.onerror=()=>cb(null,f.name);fr.readAsText(f);};
+  const feeTxt=(x,r)=>x?inr(x.amount)+" "+x.mode+", paid "+fmtDate(x.date):(r&&r.regFee&&r.regFee.mode==="Waived"&&!r.regFee.cancelled?"fee waived":"no fee");
+  // ── 1. Send ──
+  const[pick,setPick]=useState({});const[q,setQ]=useState("");const[sent,setSent]=useState(null);
+  const movable=useMemo(()=>regs.filter(r=>__regSession(r)===sess&&__xferMovable(r)),[regs,sess]);
+  const admittedN=regs.filter(r=>__regSession(r)===sess&&String(r.status||"")==="admitted").length;
+  const gone=useMemo(()=>Object.keys(data).filter(id=>id.indexOf("__")!==0&&data[id]&&data[id].movedTo&&!data[id].name&&__regSession(data[id])===sess).map(id=>Object.assign({id},data[id])),[data,sess]);
+  const qn=String(q||"").trim().toLowerCase(),qd=qn.replace(/\D/g,"");
+  const shown=movable.filter(r=>!qn||[r.name,r.father,__regNoOf(r),r.classSought].some(v=>String(v||"").toLowerCase().indexOf(qn)>=0)||(qd.length>=3&&String(r.contact||"").replace(/\D/g,"").indexOf(qd)>=0));
+  const picked=movable.filter(r=>pick[r.id]);
+  const allShown=shown.length>0&&shown.every(r=>pick[r.id]);
+  const download=()=>{if(!picked.length||!to)return;const now=new Date().toISOString();
+    const from={campus:self.campus,label:self.label,where:where,project:self.project,store:self.store},toC={campus:to,where:__xferCampusName(to)};
+    const t=__xferBuild(picked,from,toC,who,now,"T"+Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,6).toUpperCase());
+    const name="Forms for "+toC.where+" from "+where+" "+now.slice(0,10)+" ("+picked.length+").json";
+    const url=URL.createObjectURL(new Blob([JSON.stringify(t,null,1)],{type:"application/json"})),a=document.createElement("a");
+    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    setSent({name:name,n:picked.length,to:toC.where});
+    try{logAudit("registration-transfer-file","registrations",t.id,null,{to:toC.where,forms:picked.map(r=>r.id)});}catch(e){}};
+  // ── 2. Receive ──
+  const[rFile,setRFile]=useState(null);const[rErr,setRErr]=useState("");const[rBusy,setRBusy]=useState(false);
+  const plan=useMemo(()=>{if(!rFile)return null;const t=rFile.t;
+    const sameStore=String(t.from.project||"")===self.project&&String(t.from.store||"")===self.store;
+    const wrongCampus=!!(t.to&&t.to.campus&&t.to.campus!==self.campus);
+    const norm=t.records.slice().sort((a,b)=>String(a.at||"").localeCompare(String(b.at||""))).map(r=>__regNormalize(r)); // in the order the forms were first taken
+    const nos=__xferNumber(norm.filter(r=>!data[r.id]),numRegs);
+    const offered=(SCHOOL.classes||[]).map(__entClass);
+    let k=0;
+    const rows=norm.map(r=>{const ex=data[r.id];let state="new",n=null;
+      if(ex)state=(ex.movedFrom&&ex.movedFrom.transfer===t.id)?"here":"clash";else n=nos[k++];
+      const fee=__regFeeOf(r),ph=String(r.contact||"").replace(/\D/g,"").slice(-10);
+      const twin=state==="new"&&ph?regs.find(x=>__regSession(x)===__regSession(r)&&nmKey(x.name)===nmKey(r.name)&&String(x.contact||"").replace(/\D/g,"").slice(-10)===ph):null;
+      return {r,state,n,fee,twin,badCls:!!r.classSought&&offered.length>0&&offered.indexOf(__entClass(r.classSought))<0,closed:state==="new"&&!!(fee&&closedDay(fee.date))};});
+    const todo=rows.filter(x=>x.state==="new");
+    return {t,rows,sameStore,wrongCampus,clash:rows.some(x=>x.state==="clash"),todo:todo.length,money:todo.reduce((a,x)=>a+(x.fee?x.fee.amount:0),0),
+      allHere:rows.every(x=>x.state==="here")};
+  },[rFile,data,numRegs,regs,feeCloseDB&&feeCloseDB.data,self]);
+  const blocked=!plan||plan.sameStore||plan.wrongCampus||plan.clash||!plan.todo;
+  const doImport=async()=>{if(blocked||rBusy)return;
+    if(!window.confirm("Bring "+plan.todo+" form"+(plan.todo===1?"":"s")+" from "+plan.t.from.where+" into "+where+"?\n\n"+(plan.money?"This cash book gains "+inr(plan.money)+", each fee on the date it was paid.\n":"")+"Each family gets the next "+where+" number."))return;
+    const now=new Date().toISOString();let done=0;setRBusy(true);setRErr("");
+    try{for(const x of plan.rows){if(x.state!=="new")continue;if((registrationsDB.data||{})[x.r.id])continue;
+        const rec=__xferIncoming(x.r,plan.t,x.n,who,now);await registrationsDB.set(x.r.id,rec);done++;
+        try{logAudit("registration-moved-in","registrations",x.r.id,null,{from:plan.t.from.where,transfer:plan.t.id,no:__regNoOf(rec)});}catch(e){}}}
+    catch(e){setRErr("Stopped after "+done+" form"+(done===1?"":"s")+": "+((e&&e.message)||"could not save")+". Press Bring in again: forms already here are not copied twice.");}
+    setRBusy(false);};
+  // ── 3. Finish sending ──
+  const[fFile,setFFile]=useState(null);const[fCode,setFCode]=useState("");const[fBusy,setFBusy]=useState(false);const[fErr,setFErr]=useState("");
+  const fin=useMemo(()=>{if(!fFile)return null;const t=fFile.t;
+    const mine=String(t.from.project||"")===self.project&&String(t.from.store||"")===self.store;
+    const rows=t.records.map(fr=>{const cur=data[fr.id];let state="ok";
+      if(!cur)state="gone";else if(cur.movedTo)state=cur.movedTo.transfer===t.id?"done":"other";
+      else if(String(cur.status||"")==="admitted")state="admitted";else if(__xferSig(cur)!==__xferSig(fr))state="changed";
+      const fee=state==="ok"?__regFeeOf(cur):null;return {fr,cur,state,fee,closed:!!(fee&&closedDay(fee.date))};});
+    const ok=rows.filter(x=>x.state==="ok");
+    return {t,mine,rows,ok,money:ok.reduce((a,x)=>a+(x.fee?x.fee.amount:0),0)};
+  },[fFile,data,self,feeCloseDB&&feeCloseDB.data]);
+  const codeOk=!!fin&&__xferCodeMatch(fin.t,fCode),codeTyped=String(fCode||"").replace(/[^A-Za-z0-9]/g,"").length>=6;
+  const doFinish=async()=>{if(!fin||!fin.mine||!codeOk||!fin.ok.length||fBusy)return;
+    const days={};fin.ok.forEach(x=>{if(x.fee&&x.fee.amount)days[x.fee.date]=(days[x.fee.date]||0)+x.fee.amount;});
+    const dayTxt=Object.keys(days).sort().map(d=>inr(days[d])+" on "+fmtDate(d)).join(", ");
+    if(!window.confirm("Take "+fin.ok.length+" form"+(fin.ok.length===1?"":"s")+" off "+where+"?\n\n"+(dayTxt?"This cash book loses "+dayTxt+".\n":"")+"The records are kept, not deleted, and their numbers are never given out again here."))return;
+    const now=new Date().toISOString();let done=0;setFBusy(true);setFErr("");
+    try{for(const x of fin.ok){const cur=(registrationsDB.data||{})[x.fr.id];if(!cur||cur.movedTo||!cur.name)continue;
+        await registrationsDB.set(x.fr.id,__xferTombstone(cur,fin.t,who,now));done++;
+        try{logAudit("registration-moved-out","registrations",x.fr.id,{name:cur.name,no:__regNoOf(cur)},{to:fin.t.to.where,transfer:fin.t.id});}catch(e){}}}
+    catch(e){setFErr("Stopped after "+done+": "+((e&&e.message)||"could not save")+". Press the button again to finish the rest.");}
+    setFBusy(false);};
+  const busy=rBusy||fBusy;
+  const close=()=>{if(busy)return;onClose();};
+  const lbl={display:"block",fontSize:10.5,fontWeight:800,color:"var(--ap-muted)",textTransform:"uppercase",letterSpacing:.55};
+  const inp={width:"100%",marginTop:5,border:"1px solid var(--ap-line2)",borderRadius:7,padding:"9px 10px",fontSize:12.8,fontFamily:"var(--ss-font)",background:"var(--c-f7)",color:"var(--ap-ink)",boxSizing:"border-box"};
+  const note=(tone,txt,k)=><div key={k} role={tone==="red"?"alert":undefined} style={{marginTop:8,padding:"9px 12px",borderRadius:8,fontSize:12.5,lineHeight:1.45,background:tone==="red"?"var(--bg-red)":tone==="grn"?"var(--bg-grn)":"var(--bg-amb)",color:tone==="red"?"var(--tx-red)":tone==="grn"?"var(--tx-grn)":"var(--tx-org2)"}}>{txt}</div>;
+  const chip=(txt,tone,k)=><span key={k} className="adm-tag" style={{background:tone==="grn"?"var(--bg-grn)":tone==="red"?"var(--bg-red)":tone==="blue"?"var(--ap-accent-soft)":"var(--bg-amb)",color:tone==="grn"?"var(--tx-grn)":tone==="red"?"var(--tx-red)":tone==="blue"?"var(--ap-accent)":"var(--tx-org2)"}}>{txt}</span>;
+  const rowBox={display:"flex",gap:10,alignItems:"flex-start",padding:"9px 11px",borderBottom:"1px solid var(--ap-line)"};
+  const fileInput=(label,onText)=><label style={lbl}>{label}<input type="file" accept=".json,application/json" onChange={e=>{const f=e.target.files&&e.target.files[0];e.target.value="";readFile(f,(txt,name)=>onText(txt,name));}} style={{...inp,padding:"8px 10px"}}/></label>;
+  const tabs=[["send","1 · Send forms"],["receive","2 · Receive forms"],["finish","3 · Finish sending"]];
+  let body=null,foot=null;
+  if(mode==="send"){
+    body=<>
+      <div style={{fontSize:12.8,color:"var(--ap-ink2)",lineHeight:1.5}}>Tick the {sess} forms that belong to another campus. You get a file to open in that campus's app. <b>Nothing changes here</b> until you finish in step 3.</div>
+      <div style={{display:"flex",gap:10,alignItems:"flex-end",flexWrap:"wrap",margin:"12px 0 8px"}}>
+        <label style={{...lbl,flex:"0 1 200px"}}>Send to<select value={to} onChange={e=>setTo(e.target.value)} aria-label="Campus to send the forms to" style={inp}>{targets.map(c=><option key={c[0]} value={c[0]}>{c[1]}</option>)}</select></label>
+        <label style={{...lbl,flex:"1 1 220px"}}>Find a form<input value={q} onChange={e=>setQ(e.target.value)} placeholder="Name, father, phone or number" aria-label="Find a form to send" style={inp}/></label>
+      </div>
+      {movable.length===0?<div style={{padding:"14px 2px",fontSize:13,color:"var(--ap-muted)"}}>No open forms in {sess}.</div>:<div style={{border:"1px solid var(--ap-line)",borderRadius:9,overflow:"hidden"}}>
+        <label style={{...rowBox,background:"var(--c-f7)",cursor:"pointer",fontSize:12.5,fontWeight:700,color:"var(--ap-ink2)",alignItems:"center"}}><input type="checkbox" checked={allShown} onChange={()=>setPick(p=>{const o=Object.assign({},p);shown.forEach(r=>{if(allShown)delete o[r.id];else o[r.id]=true;});return o;})} style={{width:16,height:16,margin:0,accentColor:"var(--ap-accent)"}}/>{allShown?"Untick":"Tick"} all {shown.length} shown · {picked.length} ticked</label>
+        <div style={{maxHeight:"44vh",overflowY:"auto"}}>{shown.map(r=>{const x=__regFeeOf(r);return <label key={r.id} style={{...rowBox,cursor:"pointer",background:pick[r.id]?"var(--ap-accent-soft)":"transparent"}}>
+          <input type="checkbox" checked={!!pick[r.id]} onChange={()=>setPick(p=>Object.assign({},p,{[r.id]:!p[r.id]}))} aria-label={"Send "+r.name} style={{width:16,height:16,margin:"2px 0 0",accentColor:"var(--ap-accent)",flex:"none"}}/>
+          <div style={{minWidth:0,flex:1}}><div style={{fontSize:13,fontWeight:750,color:"var(--ap-ink)",overflowWrap:"anywhere"}}>{r.name} <span style={{fontWeight:600,color:"var(--ap-muted)"}}>· {__entClass(r.classSought)||"no class"}</span></div>
+            <div style={{fontSize:12,color:"var(--ap-muted)",marginTop:1}}>{__regNoOf(r)||"no number"} · {r.father||"no father's name"} · {r.contact||"no phone"} · {__regKind(r)==="registration"?feeTxt(x,r):"enquiry"}</div></div>
+        </label>;})}</div></div>}
+      {admittedN>0&&<div style={{fontSize:12,color:"var(--ap-muted)",marginTop:8}}>{admittedN} admitted famil{admittedN===1?"y is":"ies are"} not listed: an admitted child has a student record here, which a form file cannot carry.</div>}
+      {sent&&note("grn",<span><b>✓ Downloaded</b> “{sent.name}”. Next: open the {sent.to} app, go to Admissions pipeline → Move forms → <b>2 · Receive forms</b>, and choose this file. It shows a code. Then come back here to <b>3 · Finish sending</b>.</span>,"sent")}
+      {gone.length>0&&<details style={{marginTop:12,fontSize:12.3,color:"var(--ap-ink2)"}}><summary style={{cursor:"pointer",fontWeight:700}}>{gone.length} form{gone.length===1?"":"s"} already moved from here in {sess}</summary>
+        <div style={{marginTop:6,display:"flex",flexDirection:"column",gap:3}}>{gone.map(g=><div key={g.id}>{g.movedTo.name||"—"} · {g.movedTo.no||"—"} → {g.movedTo.campus||"—"} · {fmtDate(__isoLocalDay(g.movedTo.at))}{g.movedTo.by?" by "+g.movedTo.by:""}</div>)}</div></details>}
+    </>;
+    foot=<Btn onClick={download} disabled={!picked.length||!to}>Download file for {__xferCampusName(to)}{picked.length?" ("+picked.length+")":""}</Btn>;
+  }else if(mode==="receive"){
+    const t=plan&&plan.t;
+    body=<>
+      <div style={{fontSize:12.8,color:"var(--ap-ink2)",lineHeight:1.5}}>Choose a forms file made in another campus's app. Each family gets the next {where} number; its old number stays on the form and search finds it. A fee comes into this cash book on the date it was paid.</div>
+      <div style={{marginTop:12}}>{fileInput("Forms file",(txt,name)=>{setRErr("");if(txt===null){setRFile(null);setRErr("Could not read "+name+".");return;}const p=__xferParse(txt);if(p.err){setRFile(null);setRErr(p.err);return;}setRFile({t:p.t,name:name});})}</div>
+      {rErr&&note("red",rErr,"rerr")}
+      {t&&<div style={{marginTop:10,fontSize:12.5,color:"var(--ap-ink2)"}}><b>{t.records.length} form{t.records.length===1?"":"s"}</b> from {t.from.where}, made {fmtDate(__isoLocalDay(t.at))}{t.by?" by "+t.by:""}, for {t.to.where}.</div>}
+      {plan&&plan.sameStore&&note("red","This file was made here, in this same app. Open it in the "+t.to.where+" app instead.","same")}
+      {plan&&!plan.sameStore&&plan.wrongCampus&&note("red","This file is for "+t.to.where+", but this is "+where+". Open it in the "+t.to.where+" app instead.","wrong")}
+      {plan&&plan.clash&&note("red","A different form here already uses the id of a form in this file, so nothing can be brought in. Nothing has been changed.","clash")}
+      {plan&&!plan.sameStore&&!plan.wrongCampus&&<div style={{border:"1px solid var(--ap-line)",borderRadius:9,overflow:"hidden",marginTop:10}}><div style={{maxHeight:"42vh",overflowY:"auto"}}>{plan.rows.map(x=>{const r=x.r,cur=x.state==="here"?data[r.id]:null;
+        const oldNo=__regNoOf(r),newNo=x.n?(x.n.regNo||x.n.enqNo||""):"";
+        return <div key={r.id} style={rowBox}><div style={{minWidth:0,flex:1}}>
+          <div style={{fontSize:13,fontWeight:750,color:"var(--ap-ink)",overflowWrap:"anywhere"}}>{r.name} <span style={{fontWeight:600,color:"var(--ap-muted)"}}>· {__entClass(r.classSought)||"no class"}</span></div>
+          <div style={{fontSize:12,color:"var(--ap-muted)",marginTop:1}}>{oldNo||"no number"}{x.state==="new"&&newNo&&newNo!==oldNo?" → "+newNo:cur?" → "+__regNoOf(cur):""} · {r.father||"no father's name"} · {__regKind(r)==="registration"?feeTxt(x.fee,r):"enquiry"}</div>
+          <div style={{display:"flex",gap:5,flexWrap:"wrap",marginTop:5}}>
+            {x.state==="here"?chip("Already here","grn","h"):x.state==="clash"?chip("Id used by another form","red","c"):chip("Will be brought in","blue","n")}
+            {x.twin?chip("Looks like "+(__regNoOf(x.twin)||x.twin.name)+", already here","amb","t"):null}
+            {x.badCls?chip(__entClass(r.classSought)+" is not a class here","amb","b"):null}
+            {x.closed?chip("Cash book for "+fmtDate(x.fee.date)+" is closed","amb","d"):null}
+          </div></div></div>;})}</div></div>}
+      {plan&&!blocked&&plan.rows.some(x=>x.twin)&&note("amb","A family marked “Looks like … already here” may be in this app twice after the import. If so, stop and send the file again from "+t.from.where+" without that family.","twin")}
+      {plan&&!blocked&&plan.rows.some(x=>x.closed)&&note("amb","A cash book day marked closed will show more money than was counted that day, because the fee is added to the day it was paid.","closed")}
+      {plan&&plan.allHere&&!plan.sameStore&&!plan.wrongCampus&&note("grn",<span>All {plan.rows.length} form{plan.rows.length===1?" is":"s are"} here. Confirmation code: <b style={{fontSize:17,letterSpacing:1.5,fontFamily:"var(--ss-mono, monospace)"}}>{__xferCode(t)}</b><br/>Type it in the {t.from.where} app, at Move forms → 3 · Finish sending, to take them off that campus's list.</span>,"code")}
+    </>;
+    foot=<Btn onClick={doImport} disabled={blocked||rBusy}>{rBusy?"Bringing in…":plan&&plan.todo?"Bring in "+plan.todo+" form"+(plan.todo===1?"":"s"):"Bring in"}</Btn>;
+  }else{
+    const t=fin&&fin.t;
+    body=<>
+      <div style={{fontSize:12.8,color:"var(--ap-ink2)",lineHeight:1.5}}>Once the other campus has brought the forms in, choose the same file here and type the code it showed. The forms then leave {where}'s list, counts and cash book. They are kept, not deleted, and their numbers are never given out again here.</div>
+      <div className="m1col" style={{display:"grid",gridTemplateColumns:"1.4fr 1fr",gap:"8px 12px",marginTop:12}}>
+        {fileInput("The file you sent",(txt,name)=>{setFErr("");if(txt===null){setFFile(null);setFErr("Could not read "+name+".");return;}const p=__xferParse(txt);if(p.err){setFFile(null);setFErr(p.err);return;}setFFile({t:p.t,name:name});})}
+        <label style={lbl}>Code from {t?t.to.where:"the other campus"}<input value={fCode} onChange={e=>setFCode(e.target.value)} placeholder="e.g. K7M-3QX" aria-label="Confirmation code" autoComplete="off" style={{...inp,textTransform:"uppercase",letterSpacing:1.2,fontWeight:700}}/></label>
+      </div>
+      {fErr&&note("red",fErr,"ferr")}
+      {fin&&!fin.mine&&note("red","This file was not made in this app, so it cannot take forms off here.","notmine")}
+      {fin&&fin.mine&&codeTyped&&!codeOk&&note("red","That code does not match this file. Bring the file into the "+t.to.where+" app first: it shows the code once every form is there.","badcode")}
+      {fin&&fin.mine&&<div style={{border:"1px solid var(--ap-line)",borderRadius:9,overflow:"hidden",marginTop:10}}><div style={{maxHeight:"42vh",overflowY:"auto"}}>{fin.rows.map(x=>{const r=x.cur&&x.cur.name?x.cur:x.fr;
+        const lab={ok:["Will be taken off","blue"],done:["Already taken off","grn"],gone:["No longer here","amb"],admitted:["Admitted since: stays here","amb"],changed:["Changed since the file was made: stays here","amb"],other:["Moved somewhere else","amb"]}[x.state];
+        return <div key={x.fr.id} style={rowBox}><div style={{minWidth:0,flex:1}}>
+          <div style={{fontSize:13,fontWeight:750,color:"var(--ap-ink)",overflowWrap:"anywhere"}}>{r.name||(x.cur&&x.cur.movedTo&&x.cur.movedTo.name)||"—"} <span style={{fontWeight:600,color:"var(--ap-muted)"}}>· {__entClass(r.classSought)||"no class"}</span></div>
+          <div style={{fontSize:12,color:"var(--ap-muted)",marginTop:1}}>{__regNoOf(x.fr)||"no number"}{x.fee?" · "+feeTxt(x.fee):""}</div>
+          <div style={{display:"flex",gap:5,flexWrap:"wrap",marginTop:5}}>{chip(lab[0],lab[1],"s")}{x.closed?chip("Cash book for "+fmtDate(x.fee.date)+" is closed","amb","d"):null}</div></div></div>;})}</div></div>}
+      {fin&&fin.mine&&fin.rows.some(x=>x.state==="changed")&&note("amb","A form that changed after the file was made stays here, and it may now be in both apps. Check it with the other campus, and send it again if it belongs there.","chg")}
+      {fin&&fin.mine&&fin.rows.some(x=>x.closed)&&note("amb","A cash book day marked closed will show less money than was counted that day, because the fee leaves the day it was paid.","fclosed")}
+      {fin&&fin.mine&&codeOk&&fin.ok.length>0&&fin.money>0&&<div style={{marginTop:8,fontSize:12.5,color:"var(--ap-ink2)"}}>This cash book loses <b>{inr(fin.money)}</b>, each fee from the day it was paid.</div>}
+      {fin&&fin.mine&&!fin.ok.length&&fin.rows.every(x=>x.state==="done")&&note("grn","✓ Every form in this file has been taken off "+where+".","alldone")}
+    </>;
+    foot=<Btn onClick={doFinish} disabled={!fin||!fin.mine||!codeOk||!fin.ok.length||fBusy}>{fBusy?"Taking off…":fin&&fin.ok.length?"Take "+fin.ok.length+" form"+(fin.ok.length===1?"":"s")+" off "+__xferCampusName(self.campus):"Take forms off"}</Btn>;
+  }
+  return <div onClick={close} style={{position:"fixed",inset:0,zIndex:1200,background:"rgba(13,23,38,.55)",display:"grid",placeItems:"center",padding:16}}>
+    <div onClick={e=>e.stopPropagation()} role="dialog" aria-label="Move forms between campuses" style={{width:"100%",maxWidth:760,maxHeight:"92vh",overflowY:"auto",background:"var(--c-fff)",borderRadius:12,boxShadow:"0 22px 65px rgba(0,0,0,.25)"}}>
+      <div style={{position:"sticky",top:0,zIndex:2,background:"var(--c-fff)",padding:"18px 20px 12px",borderBottom:"1px solid var(--ap-line)"}}>
+        <div style={{display:"flex",gap:12,alignItems:"flex-start"}}>
+          <div style={{width:38,height:38,borderRadius:9,background:"var(--ap-accent-soft)",color:"var(--ap-accent)",display:"grid",placeItems:"center",flex:"none"}}><Icon name="swap" size={19}/></div>
+          <div style={{flex:1,minWidth:0}}><div style={{fontSize:17,fontWeight:800,color:"var(--ap-ink)"}}>Move forms · {where}</div>
+            <div style={{fontSize:12.5,color:"var(--ap-muted)",marginTop:2,lineHeight:1.45}}>For forms taken at the wrong campus. Each campus app has its own records, so forms travel as a file.</div></div>
+          <button onClick={close} aria-label="Close" style={{border:"none",background:"none",fontSize:22,lineHeight:1,cursor:"pointer",color:"var(--ap-muted)",width:34,height:34}}>×</button>
+        </div>
+        <div className="ap-subnav" style={{marginTop:12,flexWrap:"wrap"}}>{tabs.map(([k,l])=><button key={k} className={"ap-pill"+(mode===k?" on":"")} disabled={busy} onClick={()=>setMode(k)} style={{whiteSpace:"nowrap"}}>{l}</button>)}</div>
+      </div>
+      <div style={{padding:"14px 20px 16px"}}>{body}</div>
+      <div style={{position:"sticky",bottom:0,background:"var(--c-fff)",borderTop:"1px solid var(--ap-line)",padding:"12px 20px",display:"flex",gap:8,justifyContent:"flex-end",flexWrap:"wrap"}}>
+        <button onClick={close} disabled={busy} className="adm-btn" style={{padding:"9px 14px"}}>Close</button>{foot}
+      </div>
+    </div>
+  </div>;
+}
 function Registration({user, registrationsDB, usersDB, setTab, session, feeCloseDB}){
   const[view,setView]=useState("list"); // 'list' | 'new'
   const blank={name:"",classSought:SCHOOL.classes[0],dob:"",gender:"",father:"",mother:"",contact:"",address:"",prevSchool:"",notes:"",source:"Walk-in",preferredContact:"WhatsApp",nextFollowUp:""};
@@ -6050,6 +6281,7 @@ function Registration({user, registrationsDB, usersDB, setTab, session, feeClose
   const[entOpen,setEntOpen]=useState(false); // entrance test settings
   const[entRun,setEntRun]=useState(null);   // the WhatsApp queue being sent
   const[menu,setMenu]=useState(null);       // the open ⋯ menu: {id, rect}
+  const[xferOpen,setXferOpen]=useState(false); // moving forms to or from another campus's app
   const closeMenu=useCallback(()=>setMenu(null),[]);
   useEffect(()=>{setSel(s=>Object.keys(s).length?{}:s);setClsF("");},[regSess]); // ticks and the class filter belong to one session
   const canEdit=!!user&&(user.role==="admin"||user.role==="office"); // VP sees the pipeline and exceptions but does not operate the admissions desk
@@ -6060,6 +6292,9 @@ function Registration({user, registrationsDB, usersDB, setTab, session, feeClose
   const ownerOpts=useMemo(()=>{const out=[];Object.values((usersDB&&usersDB.data)||{}).forEach(u=>{if(u&&u.name&&["admin","office"].includes(u.role)&&!out.includes(u.name))out.push(u.name);});if(user&&user.name&&!out.includes(user.name)&&canEdit)out.push(user.name);return out.sort();},[usersDB&&usersDB.data,user&&user.name,canEdit]);
   const set=(k,v)=>setF(p=>Object.assign({},p,{[k]:v}));
   const regs=useMemo(()=>Object.keys(registrationsDB.data||{}).filter(id=>!id.startsWith("__")).map(id=>Object.assign({id},registrationsDB.data[id])).filter(r=>r&&r.name).sort((a,b)=>String(b.at||"").localeCompare(String(a.at||""))),[registrationsDB.data]);
+  // Numbering also sees the forms moved to another campus: they have no name, so `regs` leaves them out, but their
+  // numbers are on parents' receipts and must never be given to another family here.
+  const numRegs=useMemo(()=>{const d=registrationsDB.data||{};return regs.concat(Object.keys(d).filter(id=>!id.startsWith("__")&&d[id]&&!d[id].name&&Array.isArray(d[id].retiredNos)).map(id=>Object.assign({id},d[id])));},[regs,registrationsDB.data]);
   const _regToday=today();
   const regFormDirty=view==="new"&&JSON.stringify(f)!==regCleanSig;
   const followOriginal=followId?regs.find(r=>r.id===followId):null;
@@ -6085,7 +6320,7 @@ function Registration({user, registrationsDB, usersDB, setTab, session, feeClose
   const entN=entCfg&&entCfg.classes?Object.keys(entCfg.classes).filter(k=>__entFor(entCfg,k)).length:0,entHas=entN>0;
   const entTodo=r=>isOpen(r)&&__regKind(r)==="registration"&&["unsent","changed"].indexOf(__entStatus(r,entCfg).state)>=0;
   const qn=String(q||"").trim().toLowerCase(),qd=qn.replace(/\D/g,"");
-  const matchQ=r=>!qn||[r.name,r.father,r.mother,__regNoOf(r),r.enqNo,r.webRef].some(v=>String(v||"").toLowerCase().indexOf(qn)>=0)||(qd.length>=3&&String(r.contact||"").replace(/\D/g,"").indexOf(qd)>=0);
+  const matchQ=r=>!qn||[r.name,r.father,r.mother,__regNoOf(r),r.enqNo,r.webRef,r.movedFrom&&r.movedFrom.regNo,r.movedFrom&&r.movedFrom.enqNo].some(v=>String(v||"").toLowerCase().indexOf(qn)>=0)||(qd.length>=3&&String(r.contact||"").replace(/\D/g,"").indexOf(qd)>=0);
   const shown=(filt==="all"?sessRegs:filt==="due"?sessRegs.filter(followDue):filt==="online"?sessRegs.filter(isOnline):filt==="payverify"?sessRegs.filter(payToVerify):filt==="testtodo"?sessRegs.filter(entTodo)
     :filt==="enquiry"?sessRegs.filter(r=>openAs(r,"enquiry")):filt==="registered"?sessRegs.filter(r=>openAs(r,"registration")):sessRegs.filter(r=>(r.status||"pending")===filt))
     .filter(r=>matchQ(r)&&(!clsF||__entClass(r.classSought)===clsF));
@@ -6106,7 +6341,7 @@ function Registration({user, registrationsDB, usersDB, setTab, session, feeClose
       setSaving(false);return;
     }
     // An enquiry is free: it gets an ENQ number, never a REG number. Registering is its own step, with the fee.
-    const enqNo=__regNextNo(sessRegs,regSess,"enquiry");
+    const enqNo=__regNextNo(numRegs,regSess,"enquiry");
     const id="reg_"+Date.now()+"_"+Math.random().toString(36).slice(2,6);
     const rec=Object.assign({},f,{kind:"enquiry",enqNo,session:regSess,status:"pending",pipelineStage:"new",priority:"normal",by:user.name,assignedTo:user.name,at:new Date().toISOString()});
     try{await registrationsDB.set(id,rec);
@@ -6182,7 +6417,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin:7px 0}th,td{bo
     if(!waived&&dayClosed(day)){setRegMsg("Today's cash book is already closed. Ask the Director to reopen it in Fees, then record the fee.");return;}
     const stored=registrationsDB.data&&registrationsDB.data[r.id];   // what is saved now, not the copy on screen
     if(stored&&__regKind(stored)==="registration"){setRegMsg(r.name+" is already registered as "+__regNoOf(stored)+".");return;}
-    const sess=__regSession(r),regNo=__regNextNo(regs,sess,"registration"),now=new Date().toISOString(),who=user.name||user.username||"office";
+    const sess=__regSession(r),regNo=__regNextNo(numRegs,sess,"registration"),now=new Date().toISOString(),who=user.name||user.username||"office";
     const fee={amount:amt,mode:g.mode,date:day,by:who,at:now};
     if(!waived&&g.mode!=="Cash")fee.ref=String(g.ref).trim();
     if(waived)fee.waivedReason=String(g.waive).trim();
@@ -6260,7 +6495,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin:7px 0}th,td{bo
       <div className="adm-info">
         <div className="adm-c1">
           <div className="adm-name"><span style={{minWidth:0,overflowWrap:"anywhere"}}>{r.name}</span>{r.classSought?<span className="adm-cls">{__entClass(r.classSought)}</span>:null}</div>
-          <div className="adm-sub"><span className="adm-no">{__regNoOf(r)||"—"}</span> · {day?__entShort(day):"—"} · {r.source||"Walk-in"}</div>
+          <div className="adm-sub"><span className="adm-no">{__regNoOf(r)||"—"}</span> · {day?__entShort(day):"—"} · {r.source||"Walk-in"}{r.movedFrom?<> · <span title={"Moved here on "+__entShort(__isoLocalDay(r.movedFrom.at))+(r.movedFrom.by?" by "+r.movedFrom.by:"")}>from {r.movedFrom.campus||"another campus"}{r.movedFrom.regNo||r.movedFrom.enqNo?", was "+(r.movedFrom.regNo||r.movedFrom.enqNo):""}</span></>:null}</div>
         </div>
         <div className="adm-c2">
           <div className="adm-par">{r.father||"—"}</div>
@@ -6343,7 +6578,9 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin:7px 0}th,td{bo
         <button className="adm-btn" onClick={()=>setEntOpen(true)} title="Entrance test dates and syllabus for each class"><Icon name="calendar" size={14}/> Entrance test{entHas?" · "+entN+" class"+(entN===1?"":"es")+" set":""}</button>
         <button className="adm-btn" onClick={printList} disabled={!shown.length} style={{opacity:shown.length?1:.5}}><Icon name="print" size={14}/> Print</button>
         {canImp&&<button className="adm-btn" onClick={()=>setImpOpen(true)}><Icon name="upload" size={14}/> Upload Excel</button>}
+        {isDir&&user.fees!==false&&<button className="adm-btn" onClick={()=>setXferOpen(true)} title="Move forms taken at the wrong campus to that campus's app, or bring them in"><Icon name="swap" size={14}/> Move forms</button>}
       </div>
+      {xferOpen&&<RegTransfer regs={regs} numRegs={numRegs} sess={regSess} user={user} registrationsDB={registrationsDB} feeCloseDB={feeCloseDB} onClose={()=>setXferOpen(false)}/>}
       {canImp&&<ImportModal open={impOpen} onClose={()=>setImpOpen(false)}><ImportRegistrations registrationsDB={registrationsDB} user={user} session={regSess}/></ImportModal>}
       {canEdit&&selShown.length>0&&<div style={{display:"flex",alignItems:"center",gap:"6px 14px",flexWrap:"wrap",fontSize:12.5,color:"var(--ap-ink2)",margin:"0 2px 9px"}}>
         <label style={{display:"inline-flex",alignItems:"center",gap:8,cursor:"pointer",fontWeight:650}}><input type="checkbox" ref={el=>{if(el)el.indeterminate=someSel&&!allSel;}} checked={allSel} onChange={toggleAll} style={{width:16,height:16,margin:0,accentColor:"var(--ap-accent)",cursor:"pointer"}}/>Select all {selShown.length} registered</label>
@@ -6362,7 +6599,7 @@ table{width:100%;border-collapse:collapse;font-size:12.5px;margin:7px 0}th,td{bo
       // Approving the payment registers the family: a REG number, and the fee in TODAY's Day Book. Until then it is in neither.
       const markPay=async(ok)=>{if(!canEdit||payBusy)return;
         if(ok&&dayClosed(today())){alert("Today's cash book is already closed. Ask the Director to reopen it in Fees before approving this payment.");return;}
-        const _no=ok?__regNextNo(regs,__regSession(r),"registration"):"";
+        const _no=ok?__regNextNo(numRegs,__regSession(r),"registration"):"";
         if(ok&&!window.confirm("Confirm you have seen ₹"+r.payAmount+" credited in the school account with reference "+r.payRef+"?\n\n"+r.name+" becomes registration "+_no+" and the ₹"+r.payAmount+" goes in today's Day Book."))return;if(!ok&&!window.confirm("Mark this payment as NOT found in the bank statement? The family should be called."))return;
         setPayBusy(true);try{const now=new Date().toISOString(),who=user.name||user.username||"office";
           const upd=ok?{payVerified:true,payIssue:false,payVerifiedBy:who,payVerifiedAt:now,kind:"registration",regNo:_no,webRef:r.webRef||r.regNo||"",registeredAt:now,registeredBy:who,
@@ -8430,7 +8667,7 @@ function ImportRegistrations({registrationsDB, user, session}){
     setBusy(true);var n=0;
     // Imported rows are ENQUIRIES, numbered on from the highest ENQ number in the session (never the count).
     var _enqPfx=__enqPrefix(impSess);
-    var _first=parseInt(__regNextNo(Object.values(registrationsDB.data||{}).filter(function(r){return r&&r.name;}),impSess,"enquiry").slice(_enqPfx.length),10);
+    var _first=parseInt(__regNextNo(Object.values(registrationsDB.data||{}).filter(function(r){return r&&(r.name||Array.isArray(r.retiredNos));}),impSess,"enquiry").slice(_enqPfx.length),10);
     try{for(var i=0;i<preview.recs.length;i+=25){var c=preview.recs.slice(i,i+25);
       await Promise.all(c.map(function(rec,j){var enqNo=_enqPfx+String(_first+i+j).padStart(4,"0");var id="reg_"+Date.now()+"_"+(i+j)+"_"+Math.random().toString(36).slice(2,6);
         return registrationsDB.set(id,Object.assign({},rec,{kind:"enquiry",enqNo:enqNo,session:impSess,status:"pending",by:(user&&user.name)||"Imported",at:new Date().toISOString(),source:"import"})).then(function(){n++;});}));
