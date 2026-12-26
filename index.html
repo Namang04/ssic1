@@ -2811,7 +2811,7 @@ function AttClassHealthCard({data,title,subtitle,onExportCSV,printClass}){
     </div>);
 }
 // Shared one-tap Call + WhatsApp buttons (single place for the number-validity guard + dial format).
-function CallWAButtons({phone,msg}){
+function CallWAButtons({phone,msg,who}){
   const wa=_waNum(phone);
   if(!wa)return <span style={{fontSize:11.5,color:"var(--ap-faint)"}}>no number on file</span>;
   const callBtn={display:"inline-flex",alignItems:"center",gap:4,fontSize:12,fontWeight:700,textDecoration:"none",padding:"9px 14px",borderRadius:6,background:"var(--bg-grn)",color:"var(--tx-grn2)",fontFamily:"var(--ss-font)",whiteSpace:"nowrap"};
@@ -2819,7 +2819,7 @@ function CallWAButtons({phone,msg}){
   return(
     <div style={{display:"flex",gap:7,flex:"none"}}>
       <a href={"tel:+"+wa} title={"Call "+phone} style={callBtn}>Call</a>
-      <a href={"https://wa.me/"+wa+"?text="+encodeURIComponent(msg||"")} target="_blank" rel="noopener noreferrer" title="Send a WhatsApp to the parent" style={waBtn}>
+      <a href={"https://wa.me/"+wa+"?text="+encodeURIComponent(msg||"")} target="_blank" rel="noopener noreferrer" title={"Send a WhatsApp to "+(who||"the parent")} style={waBtn}>
         <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" style={{flex:"none"}}><path d="M12 2a10 10 0 0 0-8.6 15.07L2 22l5.05-1.32A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.18-1.14l-.3-.18-3 .78.8-2.92-.2-.31A8.2 8.2 0 1 1 12 20.2z"/><path d="M17.5 14.38c-.3-.15-1.74-.86-2-.95-.27-.1-.46-.15-.65.15-.19.29-.74.94-.9 1.13-.17.19-.33.21-.62.07-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.47-1.76-1.64-2.05-.17-.29-.02-.45.13-.59.13-.13.3-.34.44-.5.15-.17.2-.29.3-.48.1-.2.05-.37-.02-.51-.08-.15-.65-1.56-.89-2.13-.23-.56-.47-.48-.65-.49h-.55c-.19 0-.5.07-.76.36-.26.29-1 .98-1 2.38s1.03 2.76 1.17 2.95c.15.19 2.02 3.08 4.9 4.32.68.29 1.22.47 1.64.6.69.22 1.32.19 1.81.12.55-.08 1.7-.7 1.94-1.36.24-.67.24-1.24.17-1.36-.07-.12-.26-.19-.55-.34z"/></svg> WhatsApp</a>
     </div>);
 }
@@ -25626,6 +25626,263 @@ function RecentlyDeleted({feesDB,examsDB,testsDB,noticesDB}){
 
 // One exit gate for every editor in the operating system. It lives above App because StudentPortal can return
 // before the staff shell is built, yet its sign-out control must still be safe if a future student form is dirty.
+// ── DAILY DUTY REPORT (Director + VP, 2026-12-26) ──────────────────────────────────────────────────────────
+// One day, every teacher: what the app expects of them that day and holds no record of. It only READS. No register,
+// log, mark or teacher screen is changed by anything in this block.
+// Three rules keep it fair, because a name on this list gets a phone call:
+//  1. The day's registers, check-ins and class logs are asked of the SERVER (see DailyDutyReport), never taken from
+//     a live listener. A listener first hands over this device's stored copy, and a stale copy names teachers who
+//     have in fact done the work.
+//  2. A period the database would REFUSE from that teacher (no matching assignment) is an office job, not a missed
+//     duty. It is listed separately as "cannot save".
+//  3. On the current day only finished periods count. People on leave or marked absent are left out.
+var __DD_NO_HW=/^(games?|sports?|physicaleducation|pt|yoga|music|dance|skates?|skating|robotics|arts?|artcraft|artandcraft|drawing|painting|library|activity|assembly)$/;
+var __DD_ALIAS={maths:"mathematics",math:"mathematics",sst:"socialscience",cs:"computer",computerscience:"computer",pe:"physicaleducation",bst:"businessstudies",accounts:"accountancy",polscience:"politicalscience",gk:"generalknowledge",generalknowledgegk:"generalknowledge"};
+var __DD_NAME={mathematics:"Mathematics",socialscience:"Social Science",computer:"Computer",physicaleducation:"Physical Education",businessstudies:"Business Studies",accountancy:"Accountancy",politicalscience:"Political Science"};
+function __ddSubj(s){var k=__teacherSubjKey(s);return __DD_ALIAS[k]||k;}
+function __ddCls(c){return String(c||"").replace(/^Class\s*/i,"").trim();}
+function __ddText(s){return String(s==null?"":s).replace(/[\s.,_\-–—]+/g,"")!=="";}
+function __ddShift(ds,n){var d=new Date(ds+"T12:00:00");d.setDate(d.getDate()+n);return d.toLocaleDateString("en-CA");}
+function __ddGap(a,b){return Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/864e5);}
+function __ddHoliday(ds,cal){var h=Object.values(cal||{}).find(function(e){if(!e||!e.date||String(e.type||"").toLowerCase()!=="holiday")return false;var last=(e.endDate&&e.endDate>=e.date)?e.endDate:e.date;return e.date<=ds&&ds<=last;});return h?(h.title||h.name||"Holiday"):"";}
+// The same answer firestore.rules (ownsTeachingPair) gives when this teacher presses Save on this period.
+function __ddCanLog(u,cls,sec,subj){
+  var c=cls+"-"+sec,al={"Social Science":["Social Studies"],"English":["English Language","English Literature"],"Accountancy":["Accounts"],"Computer Science":["Information Technology","Computer"],"Science":["Physics","Chemistry","Biology"]}[subj]||[];
+  var pairs=Array.isArray(u.teachingPairs)?u.teachingPairs:[];
+  if(pairs.length)return pairs.indexOf("Class "+c+"|"+subj)>=0||pairs.indexOf(c+"|"+subj)>=0;
+  var cl=Array.isArray(u.classes)?u.classes:[],su=Array.isArray(u.subjects)?u.subjects:[];
+  return (cl.indexOf("Class "+c)>=0||cl.indexOf(c)>=0)&&(!su.length||[subj].concat(al).some(function(x){return su.indexOf(x)>=0;}));
+}
+// Periods due from a teacher: timetable + cover duties, the rule Teaching Log Health uses.
+function __ddPeriods(name,ds,x){
+  var d=new Date(ds+"T12:00:00"),seen={},out=[];
+  (__ttTeacherTimeline(x.tt,x.gs,name,d)||[]).concat(__ttTeacherCovers(x.leaves,x.tt,x.gs,name,d)||[]).forEach(function(p){
+    if(ds===x.today){var em=__ttHM(p.end);if(em==null||em>=x.nowMin)return;}
+    var cls=__ddCls(p.cls),sec=String(p.section||"").toUpperCase(),no=String(p.periodNum||p.period),k=[no,cls,sec].join("|");
+    if(!cls||cls==="?"||seen[k])return;seen[k]=1;
+    var sj=p.subject||"";if(sj==="English Language"||sj==="English Literature")sj="English";
+    out.push({k:k,no:no,cls:cls,sec:sec,subject:sj,sk:__ddSubj(sj),cover:!!p.isSubstitute});
+  });
+  return out;
+}
+// Sections taught together (12 A, B, C, D in one PE period) are ONE period, not four.
+function __ddGroup(list,by){var m={},o=[];list.forEach(function(p){var k=by(p);if(!m[k]){m[k]=Object.assign({},p,{secs:[]});o.push(m[k]);}if(m[k].secs.indexOf(p.sec)<0)m[k].secs.push(p.sec);});o.forEach(function(g){g.secs.sort();});return o;}
+function __ddClsLabel(g){return g.cls+(g.secs.filter(Boolean).length?"-"+g.secs.filter(Boolean).join(", "):"");}
+// "Social Science / Biology (Sec B)" → two papers, the second for section B only. "Optional (Hindi / CS / PE)" → three.
+function __ddPapers(raw){
+  return String(raw||"").replace(/^\s*Optional\s*\(([^()]*)\)\s*$/i,"$1").split("/").map(function(a){
+    var m=a.match(/\bSec(?:tion)?\.?\s*([A-D])\b/i),n=a.replace(/\(\s*Sec[^)]*\)/ig,"").replace(/\bSec(?:tion)?\.?\s*[A-D]\b/ig,"").trim();
+    return {name:n,sk:__ddSubj(n),sec:m?m[1].toUpperCase():""};}).filter(function(p){return p.sk;});
+}
+// Scheduled class tests from the fortnightly rotation, and whether a test for that class, section and subject was
+// recorded within six days either side of the scheduled date.
+function __ddTests(from,to,x){
+  var who={},secs={};
+  Object.keys(x.tt||{}).forEach(function(k){var t=x.tt[k];if(!t||k.indexOf("_")===0)return;var p=String(k).replace("Class_","").replace("dir_","").split("_"),sec=normSection("Class "+p[0],p[1]||"");(secs[p[0]]=secs[p[0]]||{})[sec]=1;
+    Object.keys(t).forEach(function(day){if(day.charAt(0)==="_"||!t[day]||typeof t[day]!=="object")return;Object.keys(t[day]).forEach(function(no){if(no.charAt(0)==="_")return;__ttPairs(t[day][no]).forEach(function(pr){if(!pr.teacher||!pr.subject)return;var kk=p[0]+"|"+sec+"|"+__ddSubj(pr.subject);(who[kk]=who[kk]||{})[pr.teacher]=1;});});});});
+  var recs=[];Object.keys(x.tests||{}).forEach(function(id){var t=x.tests[id];if(id.indexOf("__")===0||!t||!t.cls||!t.testDate)return;recs.push({cls:__ddCls(t.cls),sec:normSection(t.cls,t.section||""),sk:__ddSubj(t.subjOrig||t.subj),whole:__ddSubj(t.subj),date:String(t.testDate).slice(0,10),by:__ttNorm(t.by)});});
+  var out=[];
+  for(var ds=from;ds<=to;ds=__ddShift(ds,1)){
+    var d=new Date(ds+"T12:00:00");if(!d.getDay()||__ddHoliday(ds,x.cal))continue;
+    __testsToday(x.testCfg,d).forEach(function(c){
+      __ddPapers(c.subject).forEach(function(p){
+        Object.keys(secs[c.cls]||{}).sort().forEach(function(sec){
+          if(p.sec&&p.sec!==sec)return;
+          var t=who[c.cls+"|"+sec+"|"+p.sk];if(!t)return; // this section does not study it (the stream papers of 11 and 12)
+          var names=c.teacher?[c.teacher]:Object.keys(t),nn=names.map(__ttNorm),part=/^(9|10)$/.test(c.cls)&&/^(physics|chemistry|biology)$/.test(p.sk);
+          var ok=recs.some(function(r){return r.cls===c.cls&&(!r.sec||r.sec===sec)&&Math.abs(__ddGap(ds,r.date))<=6&&(r.sk===p.sk||(part&&r.whole==="science"&&nn.indexOf(r.by)>=0));});
+          out.push({date:ds,cls:c.cls,sec:sec,sk:p.sk,subject:__DD_NAME[p.sk]||p.name,teachers:names,ok:ok});
+        });
+      });
+    });
+  }
+  return out;
+}
+// Sections whose register the app expects: every section with a current pupil, minus classes set to "students & fees only".
+function __ddSections(dir){
+  var s={};Object.keys(dir||{}).forEach(function(k){if(k.indexOf("dir_")!==0)return;var d=dir[k]||{},cls=__clsTokLabel(String(d.clsNum||k.slice(4)));if(!__isAcademicCls(cls))return;
+    (d.students||[]).forEach(function(p){if(!p||String(p.status||"").toLowerCase()==="left")return;var sec=normSection(cls,p.section||"A");s[__clsNum(cls)+"|"+sec]={cls:cls,sec:sec,label:__ddCls(cls)+"-"+sec};});});
+  return Object.keys(s).map(function(k){return Object.assign({k:k},s[k]);}).sort(function(a,b){return a.label.localeCompare(b.label,undefined,{numeric:true});});
+}
+var __DD_TEST_DAYS=14,__DD_TEST_GRACE=3; // look back two weeks; a test is chased once its teacher has had three days to mark it
+function __dailyDuties(ds,x){
+  var dow=new Date(ds+"T12:00:00").getDay(),hol=__ddHoliday(ds,x.cal),R={date:ds,closed:!dow?"Sunday":hol,rows:[],away:[],registers:[],registersDue:true,sections:0,blocked:[],notes:[]};
+  Object.values(x.cal||{}).forEach(function(e){if(e&&e.date&&/exam/i.test(e.type||"")&&e.date<=ds&&ds<=((e.endDate&&e.endDate>=e.date)?e.endDate:e.date))R.notes.push(e.title||"Exam");});
+  var att=Object.values(x.att||{}).filter(function(r){return r&&r.date===ds;}),logs=(x.logs||[]).filter(function(l){return l&&l.date===ds;});
+  R.quiet=!att.length&&!logs.length&&!Object.values(x.staffAtt||{}).some(function(r){return r&&r.date===ds;});
+  if(R.closed)return R;
+  // registers
+  var marked={};att.forEach(function(r){if(r.holiday||Object.values(r.status||{}).some(function(v){return v!==undefined&&v!=="U";}))marked[__clsNum(r.cls)+"|"+normSection(r.cls,r.section||"A")]=1;});
+  if(ds===x.today){var first=null;((x.gs&&x.gs.schedules)||[]).forEach(function(s){var p=(s.periods||[]).find(function(q){return !q.isBreak;}),e=p&&__ttHM(p.end);if(e!=null&&(first==null||e>first))first=e;});R.registersDue=x.nowMin>=(first==null?540:first);}
+  var secs=__ddSections(x.dir);R.sections=secs.length;
+  var owners={};Object.keys(x.ctMap||{}).forEach(function(k){var c=k.split("-")[0].trim(),kk=__clsNum(c)+"|"+normSection(c,k.split("-").slice(1).join("-")||"A");owners[kk]=(owners[kk]||[]).concat(__ctList(x.ctMap,k));});
+  var open=R.registersDue?secs.filter(function(s){return !marked[s.k];}):[];
+  // logs of the day
+  var slot={},own={};logs.forEach(function(l){var id=safeId(String(l.teacherId||l.teacherName||"")),cls=__ddCls(l.class),sec=String(l.section||"").toUpperCase(),o={cls:cls,sec:sec,k:[l.period,cls,sec].join("|"),sk:__ddSubj(l.subject),hw:__ddText(l.hw)};slot[o.k]=slot[o.k]||o;(own[id]=own[id]||[]).push(o);});
+  // tests of the last two weeks
+  var from=__ddShift(ds,-(__DD_TEST_DAYS-1)),tests=__ddTests(from,ds,x),late=tests.filter(function(t){return !t.ok&&__ddGap(t.date,ds)>=__DD_TEST_GRACE;});
+  R.testsDue=tests.filter(function(t){return __ddGap(t.date,ds)>=__DD_TEST_GRACE;}).length;R.testsLate=late;R.testsToday=__ddGroup(tests.filter(function(t){return t.date===ds;}),function(t){return t.cls+t.sk;});
+  R.noTopic=[];Object.keys(x.tests||{}).forEach(function(id){var t=x.tests[id];if(id.indexOf("__")===0||!t||!t.testDate||t.testDate<from||t.testDate>ds)return;if(!(Array.isArray(t.topics)&&t.topics.some(__ddText)))R.noTopic.push({cls:__ddCls(t.cls),sec:t.section||"",subject:t.subj||"",date:t.testDate,by:t.by||""});});
+  var leaves={};Object.keys(x.leaves||{}).forEach(function(k){var l=x.leaves[k];if(l&&l.returned&&l.returnedOn&&l.returnedOn<=ds)return;leaves[k]=l;});
+  var cfg=(x.staffAtt||{}).__config||{},noClk=__noClockList(x.staffAtt),claimed={};
+  (x.teachers||[]).forEach(function(u){
+    var id=safeId(String(u.username)),nn=__ttNorm(u.name),st=__staffDayStatus(u,ds,{att:x.staffAtt,leave:leaves,cal:x.cal,noClock:noClk,todayStr:x.today,nowHM:x.nowHM,lateAfter:cfg.lateAfter}).key;
+    var mine=open.filter(function(s){return (owners[s.k]||[]).some(function(o){return o===String(u.username)||o===String(u.name)||safeId(o)===id;});});
+    if(st==="leave"||st==="absent"){R.away.push({name:u.name,why:st==="leave"?"on leave":"absent"});mine.forEach(function(s){(s.awayOwners=s.awayOwners||[]).push(u.name);});return;}
+    mine.forEach(function(s){(s.owners=s.owners||[]).push(u.name);claimed[s.k]=1;});
+    var due=__ddPeriods(u.name,ds,x),my=(own[id]||[]).slice(),used={};
+    due.forEach(function(p){var i=my.findIndex(function(l,j){return !used[j]&&l.k===p.k;});if(i>=0){used[i]=1;p.log=my[i];}else if(slot[p.k])p.log=slot[p.k];});
+    // Filed under the wrong period number, but the right class and subject: the work is on record.
+    due.forEach(function(p){if(p.log)return;var i=my.findIndex(function(l,j){return !used[j]&&l.cls===p.cls&&l.sec===p.sec&&l.sk===p.sk;});if(i>=0){used[i]=1;p.log=my[i];}});
+    due.forEach(function(p){p.blocked=!p.log&&!p.cover&&!__ddCanLog(u,p.cls,p.sec,p.subject);});
+    var blocked=due.filter(function(p){return p.blocked;});
+    if(blocked.length)R.blocked.push({name:u.name,username:u.username,items:__ddGroup(blocked,function(p){return p.cls+"|"+p.sk;})});
+    var can=due.filter(function(p){return !p.blocked;}),perKey=function(p){return p.no+"|"+p.cls+"|"+p.sk;};
+    var log={due:__ddGroup(can,perKey).length,missing:__ddGroup(can.filter(function(p){return !p.log;}),perKey)};
+    // Homework is asked once per class and subject for the day, however many periods it had.
+    var hwSet={};can.forEach(function(p){if(p.cover||__DD_NO_HW.test(p.sk))return;var k=p.cls+"|"+p.sec+"|"+p.sk,h=hwSet[k]=hwSet[k]||Object.assign({},p,{ok:false,logged:false});if(p.log){h.logged=true;if(p.log.hw)h.ok=true;}if(my.some(function(l){return l.cls===p.cls&&l.sec===p.sec&&l.sk===p.sk&&l.hw;}))h.ok=true;});
+    var hwAll=Object.values(hwSet),byCS=function(p){return p.cls+"|"+p.sk;};
+    var hw={due:__ddGroup(hwAll,byCS).length,missing:__ddGroup(hwAll.filter(function(h){return !h.ok;}),byCS),blank:__ddGroup(hwAll.filter(function(h){return h.logged&&!h.ok;}),byCS)};
+    var tl=__ddGroup(late.filter(function(t){return t.teachers.some(function(n){return __ttNorm(n)===nn;});}),function(t){return t.date+"|"+t.cls+"|"+t.sk;}),nt=R.noTopic.filter(function(t){return __ttNorm(t.by)===nn;});
+    var row={username:u.username,name:u.name,phone:u.phone||u.mobile||"",status:st,checkin:st==="autoabs",registers:mine.map(function(s){return s.label;}),log:log,hw:hw,tests:tl,noTopic:nt};
+    row.score=(row.checkin?1:0)+(mine.length?1:0)+(log.missing.length?1:0)+(hw.missing.length?1:0)+(tl.length||nt.length?1:0);
+    row.duty=!!(row.score||log.due||hw.due);
+    R.rows.push(row);
+  });
+  R.registers=open.map(function(s){return{label:s.label,owners:s.owners||[],awayOwners:s.awayOwners||[],set:!!(owners[s.k]||[]).length};});
+  R.rows.sort(function(a,b){return b.score-a.score||b.log.missing.length-a.log.missing.length||b.hw.missing.length-a.hw.missing.length||b.tests.length-a.tests.length||String(a.name).localeCompare(String(b.name));});
+  return R;
+}
+function __ddList(a){return a.map(function(g){return (g.no?"P"+g.no+" ":"")+__ddClsLabel(g)+" "+(g.subject||"")+(g.cover?" (cover)":"");}).join("; ");}
+function __ddLines(r){
+  var o=[];
+  if(r.checkin)o.push(["checkin","Check-in","Not checked in, so the staff register counts this as absent"]);
+  if(r.registers.length)o.push(["register","Attendance","Register not taken: "+r.registers.join(", ")]);
+  if(r.log.missing.length)o.push(["log","Class log",(r.log.missing.length===r.log.due?(r.log.due===1?"The only period is not logged":"None of "+r.log.due+" periods logged"):r.log.missing.length+" of "+r.log.due+" periods not logged")+": "+__ddList(r.log.missing)]);
+  if(r.hw.missing.length)o.push(["hw","Homework",(r.hw.missing.length===r.hw.due?"None posted":r.hw.missing.length+" of "+r.hw.due+" classes have none")+(r.hw.blank.length?". Logged without homework: "+__ddList(r.hw.blank.map(function(g){return Object.assign({},g,{no:""});})):"")]);
+  if(r.tests.length)o.push(["test","Tests","Not recorded: "+r.tests.map(function(t){return __ddClsLabel(t)+" "+t.subject+" ("+fmtDate(t.date).slice(0,5)+")";}).join("; ")]);
+  if(r.noTopic.length)o.push(["test","Test topic","Topic not written: "+r.noTopic.map(function(t){return t.cls+(t.sec?"-"+t.sec:"")+" "+t.subject+" ("+fmtDate(t.date).slice(0,5)+")";}).join("; ")]);
+  return o;
+}
+function __ddReportText(R,when){
+  var L=["DAILY DUTY REPORT · "+when.day,SCHOOL_NAME+", "+BRANCH_LABEL+" · checked at "+when.at,""],miss=R.rows.filter(function(r){return r.score;});
+  if(R.registers.length)L.push("REGISTERS NOT TAKEN: "+R.registers.map(function(s){return s.label+" ("+(s.owners.concat(s.awayOwners.map(function(n){return n+", away";})).join("; ")||"no class teacher set")+")";}).join(", "),"");
+  miss.forEach(function(r,i){L.push((i+1)+". "+honorific(r.name));__ddLines(r).forEach(function(x){L.push("   "+x[1]+": "+x[2]);});});
+  if(!miss.length)L.push("Nothing is missing.");
+  var ok=R.rows.filter(function(r){return !r.score&&r.duty;});
+  if(ok.length)L.push("","NOTHING MISSING: "+ok.map(function(r){return honorific(r.name);}).join(", "));
+  if(R.away.length)L.push("","AWAY: "+R.away.map(function(a){return honorific(a.name)+" ("+a.why+")";}).join(", "));
+  if(R.blocked.length)L.push("","CANNOT SAVE A LOG UNTIL ASSIGNED: "+R.blocked.map(function(b){return honorific(b.name)+" ("+__ddList(b.items.map(function(g){return Object.assign({},g,{no:""});}))+")";}).join(", "));
+  return L.join("\n");
+}
+function DailyDutyReport({user,usersDB,dirDB,ttDB,ttSetDB,leaveDB,calendarDB,testsDB,staffAttDB,setTab}){
+  const br=useBranch(),real=todayIST();
+  const[ds,setDs]=useState(real);
+  const[day,setDay]=useState(null);
+  const[tick,setTick]=useState(0);
+  const[view,setView]=useState("all");
+  const[force,setForce]=useState(false);
+  const ct=useSharedDoc("users",__sharedDocId("__classTeachers"));
+  useEffect(()=>{
+    let off=false;setDay(null);setForce(false);
+    const q=c=>window.__fbGetDocs(window.__fbQuery(window.__fbCollection(window.__db,c),window.__fbWhere("date","==",ds)));
+    const load=async()=>{
+      try{
+        const r=await Promise.all([q("attendance"),q("staffAttendance"),q("teacherLogs")]);
+        if(off)return;
+        if(r.some(s=>s&&s.metadata&&s.metadata.fromCache)){setDay({error:"There is no connection to the server right now, so nobody is listed. Check the internet and press Refresh."});return;}
+        const map=s=>{const m={};s.forEach(d=>{const v=d.data();if(v&&v.deleted!==true)m[d.id]=v;});return m;},n=new Date(); // a listener hides deleted records; a direct read has to
+        setDay({att:map(r[0]),staff:map(r[1]),logs:Object.values(map(r[2])),nowMin:n.getHours()*60+n.getMinutes(),nowHM:n.toTimeString().slice(0,5),at:n.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})});
+      }catch(e){if(!off)setDay({error:"The day's records could not be read ("+String((e&&e.message)||"unknown error").replace(/\.$/,"")+"). Press Refresh to try again."});}
+    };
+    load();return()=>{off=true;};
+  },[ds,tick,br]);
+  const waiting=[usersDB,dirDB,ttDB,leaveDB,calendarDB,testsDB,staffAttDB].some(d=>!d||d.loading);
+  const R=useMemo(()=>{
+    if(!day||day.error||waiting)return null;
+    const seen={},teachers=[];
+    Object.entries(_branchUsers(usersDB.data||{},br)).forEach(([k,u])=>{if(!u||k.indexOf("__")===0||u.role!=="teacher"||u.left)return;const id=safeId(u.username||k);if(seen[id])return;seen[id]=1;teachers.push(Object.assign({},u,{username:u.username||k,name:u.name||u.username||k}));});
+    return __dailyDuties(ds,{today:real,nowMin:day.nowMin,nowHM:day.nowHM,teachers,logs:day.logs,att:day.att,staffAtt:Object.assign({},day.staff,{__config:(staffAttDB.data||{}).__config}),leaves:leaveDB.data,tt:ttDB.data,gs:(ttSetDB&&ttSetDB.data&&ttSetDB.data.global)||null,testCfg:(ttSetDB&&ttSetDB.data&&ttSetDB.data.testSchedule)||null,cal:calendarDB.data,dir:dirDB.data,tests:testsDB.data,ctMap:(ct&&ct.map)||{}});
+  },[day,waiting,ds,real,br,ct,usersDB.data,leaveDB.data,ttDB.data,ttSetDB&&ttSetDB.data,calendarDB.data,dirDB.data,testsDB.data,staffAttDB.data]);
+  const when={day:new Date(ds+"T12:00:00").toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"}),at:(day&&day.at)||""};
+  const show=R&&!R.closed&&(!R.quiet||force);
+  const has={all:r=>r.score>0,register:r=>r.registers.length>0,log:r=>r.log.missing.length>0,hw:r=>r.hw.missing.length>0,test:r=>r.tests.length+r.noTopic.length>0,checkin:r=>r.checkin};
+  const n=k=>R?R.rows.filter(has[k]).length:0;
+  const copy=()=>{const t=__ddReportText(R,when);const ok=()=>window.__toast&&window.__toast("Report copied. Paste it into WhatsApp or an email.","ok");try{navigator.clipboard.writeText(t).then(ok,()=>window.__toast&&window.__toast("The browser blocked copying. Use Print instead.","err"));}catch(e){window.__toast&&window.__toast("The browser blocked copying. Use Print instead.","err");}};
+  const print=()=>{const w=window.open("","_blank");if(!w){window.__toast&&window.__toast("Allow pop-ups to print the report.","err");return;}
+    const miss=R.rows.filter(has.all);
+    w.document.write("<html><head><title>Daily Duty Report "+esc(fmtDate(ds))+"</title><meta charset='utf-8'><style>@page{size:A4;margin:12mm}body{font:11px/1.45 Arial,sans-serif;color:#111}h1{font-size:17px;margin:0}p{margin:3px 0 10px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:5px 7px;text-align:left;vertical-align:top}th{background:#eee}tr{page-break-inside:avoid}</style></head><body><h1>Daily Duty Report</h1><p>"+esc(SCHOOL_NAME+", "+BRANCH_LABEL)+"<br>"+esc(when.day)+" · checked at "+esc(when.at)+"</p>"
+      +(R.registers.length?"<p><b>Registers not taken:</b> "+esc(R.registers.map(s=>s.label+" ("+(s.owners.concat(s.awayOwners.map(n=>n+", away")).join("; ")||"no class teacher set")+")").join(", "))+"</p>":"")
+      +"<table><tr><th style='width:24px'>#</th><th style='width:130px'>Teacher</th><th>Missing</th></tr>"+miss.map((r,i)=>"<tr><td>"+(i+1)+"</td><td>"+esc(honorific(r.name))+"</td><td>"+__ddLines(r).map(x=>"<b>"+esc(x[1])+":</b> "+esc(x[2])).join("<br>")+"</td></tr>").join("")+"</table>"
+      +(R.away.length?"<p style='margin-top:10px'><b>Away:</b> "+esc(R.away.map(a=>honorific(a.name)+" ("+a.why+")").join(", "))+"</p>":"")
+      +(R.blocked.length?"<p><b>Cannot save a log until assigned:</b> "+esc(R.blocked.map(b=>honorific(b.name)).join(", "))+"</p>":"")+"</body></html>");
+    w.document.close();setTimeout(()=>w.print(),300);};
+  const msg=r=>"Greetings from "+SCHOOL_NAME+". For "+when.day+" the portal has no record of the following from you:\n"+__ddLines(r).map(x=>"• "+x[1]+": "+x[2]).join("\n")+"\nKindly complete it today. Thank you.";
+  const box={background:"var(--c-fff)",border:"1px solid var(--ap-line)",borderRadius:8};
+  const btn={border:"1px solid var(--ap-line)",background:"var(--c-fff)",color:"var(--ap-ink)",borderRadius:6,padding:"8px 12px",fontSize:12.5,fontWeight:650,cursor:"pointer",fontFamily:"var(--ss-font)",whiteSpace:"nowrap"};
+  const rows=R?R.rows.filter(has[view]):[],clear=R?R.rows.filter(r=>!r.score&&r.duty):[];
+  const tone={checkin:["var(--bg-red)","var(--tx-red)"],register:["var(--bg-red)","var(--tx-red)"],log:["var(--bg-amb)","var(--tx-org2)"],hw:["var(--bg-blu)","var(--tx-blu)"],test:["var(--c-f0)","var(--ap-ink2)"]};
+  const inDay=ds===real&&R&&!R.closed;
+  return <div className="fi" style={{maxWidth:1000,margin:"0 auto"}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-end",gap:12,flexWrap:"wrap",marginBottom:14}}>
+      <div style={{minWidth:0}}><div className="ap-hi" style={{fontSize:25}}>Daily Duty Report</div><div className="ap-hisub">{when.day}{when.at?" · checked at "+when.at:""}</div></div>
+      <div style={{display:"flex",gap:7,flexWrap:"wrap",alignItems:"center"}}>
+        <button aria-label="Previous day" style={btn} onClick={()=>setDs(__ddShift(ds,-1))}>‹</button>
+        <input aria-label="Report date" type="date" value={ds} max={real} onChange={e=>{const v=e.target.value;if(/^20\d\d-\d\d-\d\d$/.test(v)&&v<=real)setDs(v);}} style={Object.assign({},btn,{fontWeight:600})}/>
+        <button aria-label="Next day" style={Object.assign({},btn,{opacity:ds>=real?.4:1})} disabled={ds>=real} onClick={()=>setDs(__ddShift(ds,1))}>›</button>
+        <button style={btn} onClick={()=>setTick(t=>t+1)}>Refresh</button>
+        <button style={Object.assign({},btn,{opacity:show?1:.4})} disabled={!show} onClick={print}>Print</button>
+        <button style={Object.assign({},btn,{background:"var(--btn-pri-bg)",color:"var(--btn-pri-tx)",border:"1px solid var(--btn-pri-bg)",opacity:show?1:.4})} disabled={!show} onClick={copy}>Copy report</button>
+      </div>
+    </div>
+    {day&&day.error?<div style={Object.assign({},box,{padding:22,fontSize:13.5,color:"var(--tx-red)"})}>{day.error}</div>
+    :!R?<Spinner/>
+    :R.closed?<div style={Object.assign({},box,{padding:26,textAlign:"center"})}><div style={{fontSize:16,fontWeight:750,color:"var(--ap-ink)"}}>School closed: {R.closed}</div><div style={{fontSize:12.5,color:"var(--ap-muted)",marginTop:5}}>Nothing is expected of teachers on this day.</div></div>
+    :!show?<div style={Object.assign({},box,{padding:26,textAlign:"center"})}><div style={{fontSize:16,fontWeight:750,color:"var(--ap-ink)"}}>Nothing was recorded by anyone on this day</div><div style={{fontSize:12.5,color:"var(--ap-muted)",margin:"5px auto 13px",maxWidth:460,lineHeight:1.5}}>No register, no check-in and no class log. The school was probably closed, or the day has not started. Add the holiday to the School Calendar and it will show here as closed.</div><button style={btn} onClick={()=>setForce(true)}>It was open, show the list</button></div>
+    :<React.Fragment>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(105px,1fr))",gap:9,marginBottom:12}}>
+        {[["all","Teachers with something missing",n("all")+" of "+R.rows.filter(r=>r.duty).length,n("all")],
+          ["register","Registers not taken",R.registersDue?R.registers.length+" of "+R.sections:"Not due yet",R.registers.length],
+          ["log","Class log missing",n("log"),n("log"),"teacher"+(n("log")===1?"":"s")],
+          ["hw","Homework missing",n("hw"),n("hw"),"teacher"+(n("hw")===1?"":"s")],
+          ["test","Tests not recorded",R.testsLate.length+" of "+R.testsDue,R.testsLate.length],
+          ["checkin","Not checked in",n("checkin"),n("checkin"),"teacher"+(n("checkin")===1?"":"s")]].map(k=>
+          <button key={k[0]} aria-pressed={view===k[0]} onClick={()=>setView(k[0])} className="ss-press" style={Object.assign({},box,{display:"flex",flexDirection:"column",justifyContent:"space-between",gap:5,textAlign:"left",padding:"11px 12px",cursor:"pointer",fontFamily:"var(--ss-font)",borderColor:view===k[0]?"var(--ap-accent)":"var(--ap-line)",boxShadow:view===k[0]?"inset 0 0 0 1px var(--ap-accent)":"none"})}>
+            <div style={{fontSize:11.5,fontWeight:650,color:"var(--ap-muted)",lineHeight:1.3}}>{k[1]}</div>
+            <div style={{fontSize:19,fontWeight:800,letterSpacing:"-.02em",color:k[3]?"var(--ap-ink)":"var(--tx-grn2)",fontVariantNumeric:"tabular-nums"}}>{k[2]}{k[4]&&<span style={{fontSize:12,fontWeight:600,letterSpacing:0,color:"var(--ap-muted)"}}> {k[4]}</span>}</div>
+          </button>)}
+      </div>
+      {(inDay||R.notes.length>0)&&<div style={{fontSize:12,color:"var(--ap-muted)",lineHeight:1.5,margin:"0 2px 12px"}}>{R.notes.length>0?"On the calendar for this day: "+[...new Set(R.notes)].join(", ")+". Normal periods may not have run. ":""}{inDay?"Only periods that have finished are counted, so this list keeps changing until the last period.":""}</div>}
+      {R.registers.length>0&&(view==="all"||view==="register")&&<div style={Object.assign({},box,{padding:"13px 16px",marginBottom:12})}>
+        <div style={{fontSize:13.5,fontWeight:750,color:"var(--ap-ink)",marginBottom:5}}>Registers not taken</div>
+        {R.registers.map(s=><div key={s.label} style={{display:"flex",gap:10,padding:"6px 0",borderTop:"1px solid var(--ap-line)",fontSize:12.5,color:"var(--ap-ink2)",lineHeight:1.5}}><b style={{color:"var(--ap-ink)",minWidth:54}}>{s.label}</b><span>{s.owners.length?s.owners.map(honorific).join(", ")+(s.awayOwners.length?" ("+s.awayOwners.map(honorific).join(", ")+" away)":""):s.awayOwners.length?s.awayOwners.map(honorific).join(", ")+" is away, so someone else must take it.":s.set?"The class teacher set for this section has no active login.":"No class teacher is set. If this class does not keep its register in the app, set it to “students & fees only” in Branch Setup."}</span></div>)}
+      </div>}
+      <div style={Object.assign({},box,{overflow:"hidden",marginBottom:12})}>
+        {rows.length===0?<div style={{padding:26,textAlign:"center",fontSize:13.5,color:"var(--tx-grn2)",fontWeight:650}}>No teacher has anything missing here.</div>
+        :rows.map((r,i)=><div key={r.username} style={{display:"flex",gap:14,padding:"13px 16px",borderTop:i?"1px solid var(--ap-line)":"none",flexWrap:"wrap",alignItems:"flex-start"}}>
+          <div style={{flex:"1 1 420px",minWidth:0}}>
+            <div style={{fontSize:14,fontWeight:750,color:"var(--ap-ink)",marginBottom:6}}>{honorific(r.name)}</div>
+            {__ddLines(r).map((x,j)=><div key={j} style={{display:"flex",gap:9,alignItems:"flex-start",padding:"2.5px 0"}}>
+              <span style={{flex:"none",width:78,textAlign:"center",fontSize:11,fontWeight:700,borderRadius:5,padding:"2px 0",background:tone[x[0]][0],color:tone[x[0]][1]}}>{x[1]}</span>
+              <span style={{fontSize:12.5,lineHeight:1.5,color:"var(--ap-ink2)",minWidth:0,overflowWrap:"anywhere"}}>{x[2]}</span></div>)}
+          </div>
+          <CallWAButtons phone={r.phone} msg={msg(r)} who="this teacher"/>
+        </div>)}
+      </div>
+      {R.blocked.length>0&&<div style={{background:"var(--bg-amb)",border:"1px solid var(--bd-amb)",borderRadius:8,padding:"13px 16px",marginBottom:12}}>
+        <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"flex-start",flexWrap:"wrap"}}><div style={{fontSize:13.5,fontWeight:750,color:"var(--tx-org2)"}}>These teachers cannot save a log until they are assigned</div>{setTab&&user.role==="admin"&&<button style={btn} onClick={()=>setTab("assign")}>Teaching Assignments</button>}</div>
+        <div style={{fontSize:12.5,color:"var(--ap-ink2)",lineHeight:1.5,margin:"4px 0 6px"}}>The timetable gives them these classes but their assignment does not, so the app refuses the entry. They are not counted as missing above.</div>
+        {R.blocked.map(b=><div key={b.username} style={{fontSize:12.5,color:"var(--ap-ink2)",lineHeight:1.55,padding:"3px 0"}}><b style={{color:"var(--ap-ink)"}}>{honorific(b.name)}</b>: {__ddList(b.items.map(g=>Object.assign({},g,{no:""})))}</div>)}
+      </div>}
+      {(clear.length>0||R.away.length>0||R.testsToday.length>0)&&<div style={Object.assign({},box,{padding:"13px 16px",marginBottom:12,fontSize:12.5,lineHeight:1.6,color:"var(--ap-ink2)"})}>
+        {clear.length>0&&<div><b style={{color:"var(--tx-grn2)"}}>Nothing missing:</b> {clear.map(r=>honorific(r.name)).join(", ")}</div>}
+        {R.away.length>0&&<div><b style={{color:"var(--ap-ink)"}}>Away, so not listed:</b> {R.away.map(a=>honorific(a.name)+" ("+a.why+")").join(", ")}</div>}
+        {R.testsToday.length>0&&<div><b style={{color:"var(--ap-ink)"}}>Tests on the schedule this day:</b> {R.testsToday.map(t=>__ddClsLabel(t)+" "+t.subject).join(", ")}</div>}
+      </div>}
+      <div style={{fontSize:11.5,color:"var(--ap-muted)",lineHeight:1.6,padding:"0 2px 6px"}}>Sections taught together count as one period. Homework is asked once per class and subject, and not for games, PE, music, dance, skating, robotics, art or library. A test counts as recorded if marks for that class and subject were entered within six days of its scheduled date; it is listed once three days have passed, for the last two weeks.</div>
+    </React.Fragment>}
+  </div>;
+}
 function __confirmUnsavedWork(){
   if(window.__attDirty&&!window.confirm("You have unsaved attendance marks for "+window.__attDirty+".\n\nDiscard them and leave?"))return false;
   if(window.__marksDirty&&!window.confirm("You have unsaved test details or marks for "+window.__marksDirty+".\n\nDiscard them and leave?"))return false;
@@ -25811,7 +26068,7 @@ function App(){
     try{go=new URLSearchParams(window.location.search).get("go")||"";}catch(e){}
     if(!go)return;
     try{window.history.replaceState({},"",window.location.pathname);}catch(e){}   // so a refresh does not re-jump
-    var allowed={attendance:!isParent&&!isStudent,enter:isTeacher||isAdmin||isVP,fees:canFees};
+    var allowed={attendance:!isParent&&!isStudent,enter:isTeacher||isAdmin||isVP,fees:canFees,dailyduty:isAdmin||isVP};
     if(allowed[go])setTab(go);
   },[user&&user.username]);
 
@@ -26006,6 +26263,7 @@ function App(){
       {id:"timetable", label:"Live Timetable & Cover"},
       {id:"attendance", label:"Student Attendance"},
       {id:"staffatt", label:"Staff Attendance"},
+      {id:"dailyduty", label:"Daily Duty Report"},
       {id:"leave", label:"Leave & Substitutes"},
       {id:"calendar", label:"School Calendar"},
       {id:"notices", label:"Communication"},
@@ -26233,6 +26491,7 @@ function App(){
         {tab==="teacherlog"&&!isParent&&<TeacherLogPanel user={user} ttDB={ttDB} ttSetDB={ttSetDB} leaveDB={leaveDB} usersDB={usersDB}/>} 
         {tab==="attendance"&&!isParent&&<Attendance user={user} attendanceDB={attendanceDB} studentsDB={studentsDB} usersDB={usersDB} academicRosterDB={academicRosterDB} dirDB={dirDB} calendarDB={calendarDB} complaintsDB={complaintsDB} setTab={setTab}/>} 
         {tab==="staffatt"&&(isAdmin||user.role==="vp")&&<StaffAttendanceRegister user={user} isDirector={isDirector} setTab={setTab} sharedAttDB={null} sharedUsersDB={usersDB} sharedLeaveDB={leaveDB} sharedCalDB={calendarDB} sharedTimetableDB={ttDB} sharedTTSetDB={ttSetDB} sharedDirDB={dirDB} sharedStudentsDB={studentsDB}/>} 
+        {tab==="dailyduty"&&(isAdmin||isVP)&&<DailyDutyReport user={user} usersDB={usersDB} dirDB={dirDB} ttDB={ttDB} ttSetDB={ttSetDB} leaveDB={leaveDB} calendarDB={calendarDB} testsDB={testsDB} staffAttDB={staffAttDB} setTab={setTab}/>}
         {tab==="assign"&&isAdmin&&<AssignPanel user={user} usersDB={usersDB} dirDB={dirDB} studentsDB={studentsDB} ttDB={ttDB} ttSetDB={ttSetDB}/>} 
         {tab==="security"&&isDirector&&<SecurityPanel user={user} usersDB={usersDB}/>}
         {tab==="branchsetup"&&isDirector&&<BranchSetup user={user}/>}
