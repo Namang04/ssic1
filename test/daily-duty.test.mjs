@@ -104,6 +104,8 @@ ok('only the section that studies it is asked for', of(R, 'asim').tests[0].secs.
 ok('a recorded test clears it', !of(run(Object.assign({ tests: test() }, TT)), 'asim').tests.length);
 ok('Maths and Mathematics are the same subject', !of(run(Object.assign({ tests: test({ subj: 'Maths', section: 'A' }) }, TT)), 'asim').tests.length);
 ok('so does one taken a few days late', !of(run(Object.assign({ tests: test({ testDate: '2026-12-21' }) }, TT)), 'asim').tests.length);
+ok('and one held exactly a week late', !of(run(Object.assign({ tests: test({ testDate: WED }) }, TT)), 'asim').tests.length);
+ok('but not one from another fortnight', of(run(Object.assign({ tests: test({ testDate: '2026-12-08' }) }, TT)), 'asim').tests.length === 1);
 ok('one recorded for another section does not', of(run(Object.assign({ tests: test({ section: 'B' }) }, TT)), 'asim').tests.length === 1);
 ok('a test two days old is not chased yet', !of(run({ testCfg: cfg('6', 'Mon', 'Maths', 'Maths') }), 'asim').tests.some(t => t.date === '2026-12-21'));
 ok('a test on a holiday is not expected', !of(run(Object.assign({ cal: { h: { type: 'Holiday', date: '2026-12-16' } } }, TT)), 'asim').tests.length);

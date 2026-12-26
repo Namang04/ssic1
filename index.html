@@ -25675,7 +25675,7 @@ function __ddPapers(raw){
     return {name:n,sk:__ddSubj(n),sec:m?m[1].toUpperCase():""};}).filter(function(p){return p.sk;});
 }
 // Scheduled class tests from the fortnightly rotation, and whether a test for that class, section and subject was
-// recorded within six days either side of the scheduled date.
+// recorded within a week either side of the scheduled date (the rotation comes round every fortnight).
 function __ddTests(from,to,x){
   var who={},secs={};
   Object.keys(x.tt||{}).forEach(function(k){var t=x.tt[k];if(!t||k.indexOf("_")===0)return;var p=String(k).replace("Class_","").replace("dir_","").split("_"),sec=normSection("Class "+p[0],p[1]||"");(secs[p[0]]=secs[p[0]]||{})[sec]=1;
@@ -25690,7 +25690,7 @@ function __ddTests(from,to,x){
           if(p.sec&&p.sec!==sec)return;
           var t=who[c.cls+"|"+sec+"|"+p.sk];if(!t)return; // this section does not study it (the stream papers of 11 and 12)
           var names=c.teacher?[c.teacher]:Object.keys(t),nn=names.map(__ttNorm),part=/^(9|10)$/.test(c.cls)&&/^(physics|chemistry|biology)$/.test(p.sk);
-          var ok=recs.some(function(r){return r.cls===c.cls&&(!r.sec||r.sec===sec)&&Math.abs(__ddGap(ds,r.date))<=6&&(r.sk===p.sk||(part&&r.whole==="science"&&nn.indexOf(r.by)>=0));});
+          var ok=recs.some(function(r){return r.cls===c.cls&&(!r.sec||r.sec===sec)&&Math.abs(__ddGap(ds,r.date))<=7&&(r.sk===p.sk||(part&&r.whole==="science"&&nn.indexOf(r.by)>=0));});
           out.push({date:ds,cls:c.cls,sec:sec,sk:p.sk,subject:__DD_NAME[p.sk]||p.name,teachers:names,ok:ok});
         });
       });
@@ -25879,7 +25879,7 @@ function DailyDutyReport({user,usersDB,dirDB,ttDB,ttSetDB,leaveDB,calendarDB,tes
         {R.away.length>0&&<div><b style={{color:"var(--ap-ink)"}}>Away, so not listed:</b> {R.away.map(a=>honorific(a.name)+" ("+a.why+")").join(", ")}</div>}
         {R.testsToday.length>0&&<div><b style={{color:"var(--ap-ink)"}}>Tests on the schedule this day:</b> {R.testsToday.map(t=>__ddClsLabel(t)+" "+t.subject).join(", ")}</div>}
       </div>}
-      <div style={{fontSize:11.5,color:"var(--ap-muted)",lineHeight:1.6,padding:"0 2px 6px"}}>Sections taught together count as one period. Homework is asked once per class and subject, and not for games, PE, music, dance, skating, robotics, art or library. A test counts as recorded if marks for that class and subject were entered within six days of its scheduled date; it is listed once three days have passed, for the last two weeks.</div>
+      <div style={{fontSize:11.5,color:"var(--ap-muted)",lineHeight:1.6,padding:"0 2px 6px"}}>Sections taught together count as one period. Homework is asked once per class and subject, and not for games, PE, music, dance, skating, robotics, art or library. A test counts as recorded if marks for that class and subject were entered within a week of its scheduled date; it is listed once three days have passed, for the last two weeks.</div>
     </React.Fragment>}
   </div>;
 }
