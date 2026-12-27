@@ -25775,6 +25775,68 @@ function __ddReportText(R,when){
   if(R.blocked.length)L.push("","CANNOT SAVE A LOG UNTIL ASSIGNED: "+R.blocked.map(function(b){return honorific(b.name)+" ("+__ddList(b.items.map(function(g){return Object.assign({},g,{no:""});}))+")";}).join(", "));
   return L.join("\n");
 }
+// Which teachers count under each heading. The report's tiles and the home line both use these, so they cannot disagree.
+var __DD_HAS={all:function(r){return r.score>0;},register:function(r){return r.registers.length>0;},log:function(r){return r.log.missing.length>0;},hw:function(r){return r.hw.missing.length>0;},test:function(r){return r.tests.length+r.noTopic.length>0;},checkin:function(r){return !!r.checkin;}};
+// The one line on the Director's and VP's home: class logs and homework, which the home shows nowhere else (it already
+// counts registers and check-ins, by rules of its own). Empty when there is nothing to chase: closed day, nothing recorded yet, all done.
+function __ddHomeText(R){
+  if(!R||R.closed||R.quiet)return "";
+  var log=R.rows.filter(__DD_HAS.log).length,hw=R.rows.filter(__DD_HAS.hw).length,t=[],who=function(n){return n+(n===1?" teacher has":" teachers have");};
+  if(log)t.push(who(log)+" class logs missing");
+  if(hw)t.push((log?hw+(hw===1?" has":" have"):who(hw))+" homework missing");
+  return t.join(" · ");
+}
+// One day's records, confirmed by the server. An offline copy names nobody. The last good read is kept for the home line.
+var __ddLast=null;
+function __ddStore(ds){return [window.__currentBranch||"",window.__SESSION||"",ds].join("|");}
+async function __ddRead(ds){
+  const key=__ddStore(ds),q=c=>window.__fbGetDocs(window.__fbQuery(window.__fbCollection(window.__db,c),window.__fbWhere("date","==",ds)));
+  try{
+    const r=await Promise.all([q("attendance"),q("staffAttendance"),q("teacherLogs")]);
+    if(r.some(s=>s&&s.metadata&&s.metadata.fromCache))return {error:"There is no connection to the server right now, so nobody is listed. Check the internet and press Refresh."};
+    const map=s=>{const m={};s.forEach(d=>{const v=d.data();if(v&&v.deleted!==true)m[d.id]=v;});return m;},n=new Date(); // a listener hides deleted records; a direct read has to
+    const day={att:map(r[0]),staff:map(r[1]),logs:Object.values(map(r[2])),nowMin:n.getHours()*60+n.getMinutes(),nowHM:n.toTimeString().slice(0,5),at:n.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})};
+    __ddLast={key:key,ms:Date.now(),day:day};return day;
+  }catch(e){return {error:"The day's records could not be read ("+String((e&&e.message)||"unknown error").replace(/\.$/,"")+"). Press Refresh to try again."};}
+}
+function useDailyDuties(ds,day,dbs,quiet){
+  const {usersDB,dirDB,ttDB,ttSetDB,leaveDB,calendarDB,testsDB,staffAttDB}=dbs,br=useBranch(),real=todayIST();
+  const ct=useSharedDoc("users",__sharedDocId("__classTeachers"));
+  const waiting=[usersDB,dirDB,ttDB,leaveDB,calendarDB,testsDB,staffAttDB].some(d=>!d||d.loading);
+  const R=useMemo(()=>{
+    if(!day||day.error||waiting)return null;
+    try{
+    const seen={},teachers=[];
+    Object.entries(_branchUsers(usersDB.data||{},br)).forEach(([k,u])=>{if(!u||k.indexOf("__")===0||u.role!=="teacher"||u.left)return;const id=safeId(u.username||k);if(seen[id])return;seen[id]=1;teachers.push(Object.assign({},u,{username:u.username||k,name:u.name||u.username||k}));});
+    return __dailyDuties(ds,{today:real,nowMin:day.nowMin,nowHM:day.nowHM,teachers,logs:day.logs,att:day.att,staffAtt:Object.assign({},day.staff,{__config:(staffAttDB.data||{}).__config}),leaves:leaveDB.data,tt:ttDB.data,gs:(ttSetDB&&ttSetDB.data&&ttSetDB.data.global)||null,testCfg:(ttSetDB&&ttSetDB.data&&ttSetDB.data.testSchedule)||null,cal:calendarDB.data,dir:dirDB.data,tests:testsDB.data,ctMap:(ct&&ct.map)||{}});
+    }catch(e){if(!quiet)throw e;return null;}
+  },[day,waiting,ds,real,br,ct,usersDB.data,leaveDB.data,ttDB.data,ttSetDB&&ttSetDB.data,calendarDB.data,dirDB.data,testsDB.data,staffAttDB.data]);
+  return R;
+}
+// Home screen, Director and VP: one line that opens the report. It re-reads at most every 10 minutes (about 200 records),
+// and says nothing at all if the records can't be read, so it can never hold up or break the home.
+function DailyDutyLine({usersDB,dirDB,ttDB,ttSetDB,leaveDB,calendarDB,testsDB,staffAttDB,setTab}){
+  const br=useBranch(),ds=todayIST();
+  const[day,setDay]=useState(null);
+  useEffect(()=>{
+    let off=false,busy=false;setDay(null);
+    const go=()=>{
+      if(document.visibilityState==="hidden"||busy)return;
+      const c=__ddLast;if(c&&c.key===__ddStore(ds)&&Date.now()-c.ms<600000){setDay(c.day);return;}
+      if(!window.__db||!window.__fbGetDocs)return;
+      busy=true;__ddRead(ds).then(d=>{busy=false;if(!off)setDay(d);});
+    };
+    go();window.addEventListener("fbready",go);document.addEventListener("visibilitychange",go);const t=setInterval(go,600000);
+    return()=>{off=true;clearInterval(t);window.removeEventListener("fbready",go);document.removeEventListener("visibilitychange",go);};
+  },[ds,br]);
+  const R=useDailyDuties(ds,day,{usersDB,dirDB,ttDB,ttSetDB,leaveDB,calendarDB,testsDB,staffAttDB},true);
+  const text=__ddHomeText(R);
+  if(!text)return null;
+  return <button type="button" onClick={()=>setTab("dailyduty")} style={{display:"block",width:"100%",textAlign:"left",background:"var(--bg-amb)",border:"1px solid var(--ap-line)",borderRadius:8,padding:"10px 14px",marginBottom:14,cursor:"pointer",fontFamily:"var(--ss-font)",color:"var(--ap-ink)",fontSize:13,lineHeight:1.5}}>
+    <span style={{display:"flex",justifyContent:"space-between",gap:10,whiteSpace:"nowrap"}}><span style={{minWidth:0,overflow:"hidden",textOverflow:"ellipsis"}}><b style={{color:"var(--tx-org2)"}}>Teachers' duties</b><span style={{color:"var(--ap-muted)"}}> · {day.at}</span></span><b style={{color:"var(--tx-org2)"}}>Open report →</b></span>
+    <span style={{display:"block"}}>{text.replace(/(\d) /g,"$1\u00a0")}</span>
+  </button>;
+}
 function DailyDutyReport({user,usersDB,dirDB,ttDB,ttSetDB,leaveDB,calendarDB,testsDB,staffAttDB,setTab}){
   const br=useBranch(),real=todayIST();
   const[ds,setDs]=useState(real);
@@ -25782,31 +25844,14 @@ function DailyDutyReport({user,usersDB,dirDB,ttDB,ttSetDB,leaveDB,calendarDB,tes
   const[tick,setTick]=useState(0);
   const[view,setView]=useState("all");
   const[force,setForce]=useState(false);
-  const ct=useSharedDoc("users",__sharedDocId("__classTeachers"));
   useEffect(()=>{
     let off=false;setDay(null);setForce(false);
-    const q=c=>window.__fbGetDocs(window.__fbQuery(window.__fbCollection(window.__db,c),window.__fbWhere("date","==",ds)));
-    const load=async()=>{
-      try{
-        const r=await Promise.all([q("attendance"),q("staffAttendance"),q("teacherLogs")]);
-        if(off)return;
-        if(r.some(s=>s&&s.metadata&&s.metadata.fromCache)){setDay({error:"There is no connection to the server right now, so nobody is listed. Check the internet and press Refresh."});return;}
-        const map=s=>{const m={};s.forEach(d=>{const v=d.data();if(v&&v.deleted!==true)m[d.id]=v;});return m;},n=new Date(); // a listener hides deleted records; a direct read has to
-        setDay({att:map(r[0]),staff:map(r[1]),logs:Object.values(map(r[2])),nowMin:n.getHours()*60+n.getMinutes(),nowHM:n.toTimeString().slice(0,5),at:n.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"})});
-      }catch(e){if(!off)setDay({error:"The day's records could not be read ("+String((e&&e.message)||"unknown error").replace(/\.$/,"")+"). Press Refresh to try again."});}
-    };
-    load();return()=>{off=true;};
+    __ddRead(ds).then(d=>{if(!off)setDay(d);});return()=>{off=true;};
   },[ds,tick,br]);
-  const waiting=[usersDB,dirDB,ttDB,leaveDB,calendarDB,testsDB,staffAttDB].some(d=>!d||d.loading);
-  const R=useMemo(()=>{
-    if(!day||day.error||waiting)return null;
-    const seen={},teachers=[];
-    Object.entries(_branchUsers(usersDB.data||{},br)).forEach(([k,u])=>{if(!u||k.indexOf("__")===0||u.role!=="teacher"||u.left)return;const id=safeId(u.username||k);if(seen[id])return;seen[id]=1;teachers.push(Object.assign({},u,{username:u.username||k,name:u.name||u.username||k}));});
-    return __dailyDuties(ds,{today:real,nowMin:day.nowMin,nowHM:day.nowHM,teachers,logs:day.logs,att:day.att,staffAtt:Object.assign({},day.staff,{__config:(staffAttDB.data||{}).__config}),leaves:leaveDB.data,tt:ttDB.data,gs:(ttSetDB&&ttSetDB.data&&ttSetDB.data.global)||null,testCfg:(ttSetDB&&ttSetDB.data&&ttSetDB.data.testSchedule)||null,cal:calendarDB.data,dir:dirDB.data,tests:testsDB.data,ctMap:(ct&&ct.map)||{}});
-  },[day,waiting,ds,real,br,ct,usersDB.data,leaveDB.data,ttDB.data,ttSetDB&&ttSetDB.data,calendarDB.data,dirDB.data,testsDB.data,staffAttDB.data]);
+  const R=useDailyDuties(ds,day,{usersDB,dirDB,ttDB,ttSetDB,leaveDB,calendarDB,testsDB,staffAttDB});
   const when={day:new Date(ds+"T12:00:00").toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"}),at:(day&&day.at)||""};
   const show=R&&!R.closed&&(!R.quiet||force);
-  const has={all:r=>r.score>0,register:r=>r.registers.length>0,log:r=>r.log.missing.length>0,hw:r=>r.hw.missing.length>0,test:r=>r.tests.length+r.noTopic.length>0,checkin:r=>r.checkin};
+  const has=__DD_HAS;
   const n=k=>R?R.rows.filter(has[k]).length:0;
   const copy=()=>{const t=__ddReportText(R,when);const ok=()=>window.__toast&&window.__toast("Report copied. Paste it into WhatsApp or an email.","ok");try{navigator.clipboard.writeText(t).then(ok,()=>window.__toast&&window.__toast("The browser blocked copying. Use Print instead.","err"));}catch(e){window.__toast&&window.__toast("The browser blocked copying. Use Print instead.","err");}};
   const print=()=>{const w=window.open("","_blank");if(!w){window.__toast&&window.__toast("Allow pop-ups to print the report.","err");return;}
@@ -26447,6 +26492,7 @@ function App(){
           </div>
         )}
         {tab==="dashboard"&&!isParent&&isOffice&&<OfficeDashboard user={user} dirDB={dirDB} feesDB={feesDB} academicRosterDB={academicRosterDB} attendanceDB={attendanceDB} registrationsDB={registrationsDB} intentsDB={paymentIntentsDB} complaintsDB={complaintsDB} setTab={setTab}/>} 
+        {tab==="dashboard"&&(isDirector||isVP)&&viewDate===_todayStr&&<DailyDutyLine usersDB={usersDB} dirDB={dirDB} ttDB={ttDB} ttSetDB={ttSetDB} leaveDB={leaveDB} calendarDB={calendarDB} testsDB={testsDB} staffAttDB={staffAttDB} setTab={setTab}/>}
         {tab==="dashboard"&&!isParent&&!isOffice&&isDirector&&<>
           <div className="ap-subnav" style={{width:"fit-content",maxWidth:"100%",marginBottom:16}}>
             {[["command","Command Center"],["principal","Principal Control Room"]].map(t=>{var on=homeView===t[0];return <button key={t[0]} onClick={()=>setHomeView(t[0])} className={"ap-pill"+(on?" on":"")}>{t[1]}</button>;})}

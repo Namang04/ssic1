@@ -129,4 +129,13 @@ R = run(TT); const text = __ddReportText(R, { day: 'Wednesday', at: '6 pm' });
 ok('the text names each teacher once', (text.match(/^\d+\. /gm) || []).length === R.rows.filter(r => r.score).length);
 ok('and says who cannot save', /CANNOT SAVE A LOG UNTIL ASSIGNED: Mr\. Dev \(6-B Dance\)/.test(text), text);
 ok('and never prints undefined', !/undefined|null|NaN/.test(text), text);
+// ── the line on the Director's and VP's home ──
+{ const row = (o) => Object.assign({ score: 1, registers: [], log: { missing: [] }, hw: { missing: [] }, tests: [], noTopic: [], checkin: false }, o), H = (o) => __ddHomeText(Object.assign({ rows: [], registers: [] }, o));
+  const L = { log: { missing: [1] } }, W = { hw: { missing: [1] } };
+  ok('home line: closed, quiet, unread and all-done days say nothing', H({ closed: 'Sunday', rows: [row(L)] }) === '' && H({ quiet: true, rows: [row(L)] }) === '' && __ddHomeText(null) === '' && H({ rows: [row({ score: 0 })] }) === '');
+  ok('home line: one teacher', H({ rows: [row(Object.assign({}, L, W))] }) === '1 teacher has class logs missing · 1 has homework missing', H({ rows: [row(Object.assign({}, L, W))] }));
+  ok('home line: several; registers and check-in are left to the home', H({ rows: [row(L), row(L), row(W), row(W), row({ checkin: true })], registers: [{ label: 'SIP-A' }] }) === '2 teachers have class logs missing · 2 have homework missing');
+  ok('home line: homework alone names teachers', H({ rows: [row(W), row(W)] }) === '2 teachers have homework missing');
+  ok('home line: tests, a register or a missed check-in alone do not raise it', H({ rows: [row({ tests: [1] }), row({ checkin: true })], registers: [{ label: '6-A' }] }) === '');
+  const real = run(); ok('home line: counts the same teachers as the report', __ddHomeText(real).startsWith(real.rows.filter(__DD_HAS.log).length + ' teacher'), __ddHomeText(real)); }
 console.log(`  ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

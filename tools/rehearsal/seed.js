@@ -1,4 +1,10 @@
 // A small school: enough of every record type to exercise a year-end, none of it real.
+// ?now=2026-12-28T14:30 runs the whole page as if it were that moment (a school day, when today is a Sunday).
+(function () {
+  const at = new URLSearchParams(location.search).get('now') || sessionStorage.getItem('rehearsalNow'); if (!at || at === 'off') { sessionStorage.removeItem('rehearsalNow'); return; }
+  sessionStorage.setItem('rehearsalNow', at); const Real = Date, shift = new Real(at).getTime() - Real.now();
+  window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } };
+})();
 window.__REHEARSAL_SEED = (function () {
   const stu = (admNo, name, clsNum, section, extra) => Object.assign({ admNo, name, clsNum, cls: clsNum, section, father: 'F ' + name, contact: '98' + String(admNo).padStart(8, '0'), oldNew: 'Old', status: 'Studying' }, extra || {});
   const dir = {
