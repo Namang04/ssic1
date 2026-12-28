@@ -1549,9 +1549,36 @@ const __BRANCH_FEE_CLASSES={surajkund:(function(){var c={};
   return c;})()};
 const __BRANCH_ADMISSION={surajkund:{Nursery:3500,LKG:3500,UKG:3500,"Class 1":4000,"Class 2":4000,"Class 3":4000,"Class 4":4000,"Class 5":4000,"Class 6":4500,"Class 7":4500,"Class 8":4500,"Class 9":5000,"Class 10":5000,"Class 11":5000,"Class 12":5000}};
 const __BRANCH_STREAM={surajkund:{"11":{A:64000,B:64000,C:62500,D:62500},"12":{A:68500,B:68500,C:67000,D:67000}}}; // base (= installment sum, no admission); studentAnnualFee adds admission for new
-function __feeClasses(){var b=window.__currentBranch||"greencity";return __feeDatesFor(__BRANCH_FEE_CLASSES[b]||(b==="greencity"?DEFAULT_FEE_STRUCTURE:{}),window.__storeTag||"",false);}
-function __admFee(cls){var b=window.__currentBranch||"greencity";var m=__BRANCH_ADMISSION[b];return (m&&m[cls]!=null)?m[cls]:(STU_ADMISSION_FEE[cls]||0);}
-function streamFeeOf(cn,sec){var s=String(sec||"").toUpperCase();var comp=s.indexOf("COMP")>=0;
+// ══ THE SCHOOL'S FEE LIST FOR 2027-28 ══ ("FEE STRUCTURE 2027-28" PDF; the Director, 2026-12-28: the same list for
+// Greencity and Surajkund.) It sets AMOUNTS only: the PDF has no due dates or late fees, so each campus keeps its own,
+// moved into the session. Admission fee is for NEW pupils, once. XI/XII go by stream: Science = A Maths / B Biology;
+// Commerce = C, and D Humanities, which the Director set to pay the Commerce rate; "+ Computer" = a (COMP) section.
+// The XI Commerce + Computer row prints no admission fee; the Director confirmed that is a typo for 5,000.
+// Class SIP is not on the list and keeps last year's amounts. 2026-27 never reads any of this.
+const __FEE_LIST_2728={tag:"2728",campuses:["greencity","surajkund"],
+  classes:(function(){var c={};function put(ks,a){ks.forEach(function(k){c[k]=a;});}
+    put(["Nursery","LKG","UKG"],[12900,5700,5700,5700]);put(["Class 1","Class 2"],[13000,7000,7000,7000]);
+    put(["Class 3","Class 4","Class 5"],[13000,8000,8000,8000]);put(["Class 6","Class 7","Class 8"],[13100,9300,9300,9300]);
+    put(["Class 9"],[13000,12500,12500,12500]);put(["Class 10"],[18000,13000,13000,13000]);
+    put(["Class 11"],[20500,14500,14500,14500]);put(["Class 12"],[23500,15000,15000,15000]);return c;})(), // XI/XII here = Science, used when the stream is not known
+  adm:{Nursery:3500,LKG:3500,UKG:3500,"Class 1":4000,"Class 2":4000,"Class 3":5000,"Class 4":5000,"Class 5":5000,"Class 6":5000,"Class 7":5000,"Class 8":5000,"Class 9":5000,"Class 10":0,"Class 11":5000,"Class 12":0},
+  stream:{"11":{SCI:[20500,14500,14500,14500],SCICOM:[20500,15500,15500,15500],COMM:[20500,14000,14000,14000],COMMCOM:[20500,14500,14500,14500]},
+          "12":{SCI:[23500,15000,15000,15000],SCICOM:[23500,16000,16000,16000],COMM:[23500,14500,14500,14500],COMMCOM:[23500,15000,15000,15000]}}};
+function __feeList(){var t=(typeof window!=="undefined"&&window.__storeTag)||"",L=__FEE_LIST_2728;return (t&&t>=L.tag&&L.campuses.indexOf(window.__currentBranch||"greencity")>=0)?L:null;}
+// The campus's own installments (names, dates, late fee) with the list's amounts, matched oldest first.
+function __feeOnList(heads,amts){var hs=(heads||[]).filter(Boolean).slice().sort(function(a,b){return String(a.due||"").localeCompare(String(b.due||""));});
+  if(hs.length!==amts.length){var y=Number(__feeYearStart("").slice(0,4));hs=[["I",""],["II",y+"-07-10"],["III",y+"-10-10"],["IV",(y+1)+"-01-10"]].map(function(x){return {name:x[0]+" Installment",due:x[1],fine:0};});}
+  return hs.map(function(h,i){return Object.assign({},h,{amount:amts[i]});});}
+function __feeListOver(classes){var L=__feeList();if(!L||!classes)return classes;var out=Object.assign({},classes);Object.keys(classes).forEach(function(c){if(L.classes[c])out[c]=__feeOnList(classes[c],L.classes[c]);});return out;}
+function __feeStreamKey(cn,sec){var u=String(sec||"").toUpperCase(),comp=u.indexOf("COMP")>=0;if(!u.replace(/COMP(UTER)?/g,"").replace(/[^A-Z]/g,""))return null;
+  var L=normSection("Class "+cn,sec);if(!/^[ABCD]$/.test(L))L=/^[ABCD]/.test(u)?u.charAt(0):"";return L?((L==="A"||L==="B")?"SCI":"COMM")+(comp?"COM":""):null;}
+function __feeStreamAmts(cn,sec){var L=__feeList();if(!L||!L.stream[cn])return null;var k=__feeStreamKey(cn,sec);return k?L.stream[cn][k]:null;}
+// The installments ONE pupil owes. In 2026-27 this is struct[cls], as it always was.
+function __feeHeadsFor(struct,cls,sec){var hs=(struct||{})[cls]||[],a=__feeStreamAmts(String(cls).replace("Class ","").trim(),sec);return a?__feeOnList(hs,a):hs;}
+function __feeClasses(){var b=window.__currentBranch||"greencity";return __feeListOver(__feeDatesFor(__BRANCH_FEE_CLASSES[b]||(b==="greencity"?DEFAULT_FEE_STRUCTURE:{}),window.__storeTag||"",false));}
+function __admFee(cls){var _l=__feeList();if(_l&&_l.adm[cls]!=null)return _l.adm[cls];var b=window.__currentBranch||"greencity";var m=__BRANCH_ADMISSION[b];return (m&&m[cls]!=null)?m[cls]:(STU_ADMISSION_FEE[cls]||0);}
+function streamFeeOf(cn,sec){if(__feeList()&&(cn==="11"||cn==="12")){var _a=__feeStreamAmts(cn,sec);return _a?_a.reduce(function(x,y){return x+y;},0):null;}
+  var s=String(sec||"").toUpperCase();var comp=s.indexOf("COMP")>=0;
   if(cn==="11"||cn==="12"){var bs=__BRANCH_STREAM[window.__currentBranch||"greencity"];
     if(bs&&bs[cn]){var L=/^[ABCD]/.test(s)?s.charAt(0):normSection("Class "+cn,sec);return bs[cn][L]!=null?bs[cn][L]:bs[cn]["A"];}}
   if((window.__currentBranch||"greencity")!=="greencity")return null; // a campus with no configured stream table must NOT inherit Greencity's stream fees
@@ -1662,10 +1689,11 @@ function __storeColl(base,sess){return __storeName(base,__sessTag(sess));}
 // copy, "__structure__y2728", falling back to the nearest earlier year; 2026-27 only ever sees the plain document.
 const __SESSION_FEE_DOCS=["__structure","__waivers"];
 function __sessDocs(data,tag){var out={},best={};Object.keys(data||{}).forEach(function(k){if(k.indexOf("__")!==0)return;var m=k.match(/^(__.+)__y(\d{4})$/),b=m?m[1]:k,t=m?m[2]:"";if(t&&(!tag||t>tag))return;if(best[b]===undefined||t>best[b]){best[b]=t;out[b]=data[k];}});
-  if(tag&&out.__structure&&out.__structure.classes)out.__structure=__feeDocFor(out.__structure,tag,best.__structure===tag);return out;}
+  if(tag&&out.__structure&&out.__structure.classes)out.__structure=__feeDocFor(out.__structure,tag,best.__structure);return out;}
 // A session with no fee structure of its own borrows last year's, and used to borrow its DUE DATES too: a child
 // admitted in December 2026 for 2027-28 was shown July and October 2026 as overdue, with late fines, months before
-// joining (2026-12-28). The amounts are still borrowed; the dates move on by whole years into the session in use.
+// joining (2026-12-28). The dates now move on by whole years into the session in use; amounts come from that
+// session's fee list where there is one (__FEE_LIST_2728), else they are still borrowed.
 // A structure saved FOR that session keeps the dates typed into it, unless a class's last date is before February
 // of the starting year: that class is an untouched copy of last year's (saving one class stores all of them).
 // 2026-27 has no tag and comes back exactly as it is.
@@ -1678,7 +1706,8 @@ function __feeDatesFor(classes,tag,own){if(!tag||!classes)return classes;var sy=
 // Same object back for the same document: the Fee Structure form reloads whenever this changes identity, and would
 // otherwise wipe what is being typed on every render.
 var __feeDocMemo=new WeakMap();
-function __feeDocFor(doc,tag,own){var m=__feeDocMemo.get(doc);if(!m){m={};__feeDocMemo.set(doc,m);}var k=tag+(own?"o":"");if(!m[k])m[k]=Object.assign({},doc,{classes:__feeDatesFor(doc.classes,tag,own)});return m[k];}
+function __feeDocFor(doc,tag,from){var m=__feeDocMemo.get(doc);if(!m){m={};__feeDocMemo.set(doc,m);}var L=__feeList(),over=!!L&&String(from||"")<L.tag,k=[tag,from||"",over].join("|"); // `from`: the year this structure was saved for
+  if(!m[k]){var c=__feeDatesFor(doc.classes,tag,from===tag);m[k]=Object.assign({},doc,{classes:over?__feeListOver(c):c});}return m[k];}
 // An installment with no due date is owed from the first day of the session: the one in use if it is a later one,
 // else the April-to-March year `today` falls in.
 function __feeYearStart(today){var tg=(typeof window!=="undefined"&&window.__storeTag)||"";if(tg)return (2000+Number(tg.slice(0,2)))+"-04-01";var t=new Date(today+"T12:00");return (t.getMonth()>=3?t.getFullYear():t.getFullYear()-1)+"-04-01";}
@@ -4066,7 +4095,7 @@ function DirectorDashboard({user,studentsDB,staffAttDB,attendanceDB,leaveDB,fees
       const conc=ps.filter(p=>p.disc).reduce((a,p)=>a+Number(p.amount||0),0);
       const waiver=waiverFor(feesDB.data,stu.admNo);
       const bal=Math.max(0,ann-waiver-conc-cash);
-      const dn=feeDueNow(structure[c]||[],cash,today,conc+(waiver||0));
+      const dn=feeDueNow(__feeHeadsFor(structure,c,stu.section),cash,today,conc+(waiver||0));
       const dueNow=dn.hasDates?Math.min(ann,dn.dueAmt):ann;
       const overdue=Math.max(0,dueNow+(dn.hasDates?dn.fineAmt:0)-waiver-conc-cash);
       return{net:Math.max(0,ann-waiver),cash,conc,bal,overdue};};
@@ -4129,8 +4158,8 @@ function DirectorDashboard({user,studentsDB,staffAttDB,attendanceDB,leaveDB,fees
     // Roster from the DIRECTORY first (active students, ALL classes 1–12+SIP — same coverage as the Fees
     // page) so these buckets always sum to the same overdue the Fees page reports; legacy fallbacks kept.
     const rosterFor=c=>{const cn=String(c).replace("Class ","").trim();const dd=dirDB&&dirDB.data&&dirDB.data[(cn==="SIP")?"dir_SIP_CLASS":("dir_"+cn)];
-      if(dd&&Array.isArray(dd.students)&&dd.students.length)return dd.students.filter(s=>String(s.status||"").toLowerCase()!=="left").map(s=>({admNo:String(s.admNo||""),name:s.name}));
-      const d=academicRosterDB&&academicRosterDB.data&&academicRosterDB.data[safeId(c)];if(d&&Array.isArray(d.students)&&d.students.length)return d.students.map(s=>({admNo:String(s.admNo||""),name:s.name}));return ((studentsDB.data[safeId(c)]||{}).list||[]).map(nm=>({admNo:"",name:nm}));};
+      if(dd&&Array.isArray(dd.students)&&dd.students.length)return dd.students.filter(s=>String(s.status||"").toLowerCase()!=="left").map(s=>({admNo:String(s.admNo||""),name:s.name,section:s.section||""}));
+      const d=academicRosterDB&&academicRosterDB.data&&academicRosterDB.data[safeId(c)];if(d&&Array.isArray(d.students)&&d.students.length)return d.students.map(s=>({admNo:String(s.admNo||""),name:s.name,section:s.section||""}));return ((studentsDB.data[safeId(c)]||{}).list||[]).map(nm=>({admNo:"",name:nm}));};
     const payByAdm={},payByName={},payByExact={};
     Object.keys(feesDB.data||{}).forEach(id=>{if(id.startsWith("__"))return;const p=feesDB.data[id];if(!p)return;const amt=Number(p.amount||0);const pa=p.admNo?String(p.admNo):__admInBrack(p.student);if(pa)payByAdm[pa]=(payByAdm[pa]||0)+amt;else if(/\(/.test(String(p.student||"")))payByExact[p.cls+"||"+p.student]=(payByExact[p.cls+"||"+p.student]||0)+amt;else payByName[p.cls+"||"+nmKey(p.student)]=(payByName[p.cls+"||"+nmKey(p.student)]||0)+amt;});
     const buckets={b1:0,b2:0,b3:0,b4:0};const dayMs=864e5;
@@ -4140,8 +4169,9 @@ function DirectorDashboard({user,studentsDB,staffAttDB,attendanceDB,leaveDB,fees
       const sorted=heads.slice().sort((a,b)=>String(a.due||"").localeCompare(String(b.due||"")));
       rosterFor(c).forEach(s=>{const paid=(s.admNo?(payByAdm[String(s.admNo)]||0):0)+(payByExact[c+"||"+s.name]||0)+(!/\(/.test(String(s.name||""))?(payByName[c+"||"+nmKey(s.name)]||0):0);
         const waiver=waiverFor(feesDB.data,s.admNo);let cum=0,hit=false,firstDue="";
-        for(let j=0;j<sorted.length;j++){const due=String(sorted[j].due||"");if(due&&due>today)break;cum+=Number(sorted[j].amount||0);if(!hit&&cum-waiver>paid){hit=true;firstDue=due;}}
-        const overdue=Math.max(0,Math.min(cum,annual)-waiver-paid);
+        const own=__feeList()?__feeHeadsFor(structure,c,s.section).filter(h=>h&&Number(h.amount)>0).slice().sort((a,b)=>String(a.due||"").localeCompare(String(b.due||""))):sorted,ownYear=own===sorted?annual:own.reduce((a,h)=>a+Number(h.amount||0),0); // XI/XII by stream
+        for(let j=0;j<own.length;j++){const due=String(own[j].due||"");if(due&&due>today)break;cum+=Number(own[j].amount||0);if(!hit&&cum-waiver>paid){hit=true;firstDue=due;}}
+        const overdue=Math.max(0,Math.min(cum,ownYear)-waiver-paid);
         if(overdue<=0||!hit)return;
         // blank due (dateless Installment I in the saved structure) = owed since the session started (April 1)
         if(!firstDue)firstDue=__feeYearStart(today);
@@ -5053,7 +5083,7 @@ function DirectorWorkspaceDashboard({user,studentsDB,staffAttDB,attendanceDB,lea
       const conc=ps.filter(p=>p.disc).reduce((a,p)=>a+Number(p.amount||0),0);
       const waiver=waiverFor(feesDB.data,stu.admNo);
       const bal=Math.max(0,ann-waiver-conc-cash);
-      const dn=feeDueNow(structure[c]||[],cash,today,conc+(waiver||0));
+      const dn=feeDueNow(__feeHeadsFor(structure,c,stu.section),cash,today,conc+(waiver||0));
       const dueNow=dn.hasDates?Math.min(ann,dn.dueAmt):ann;
       const overdue=Math.max(0,dueNow+(dn.hasDates?dn.fineAmt:0)-waiver-conc-cash);
       return{net:Math.max(0,ann-waiver),cash,conc,bal,overdue};};
@@ -5520,7 +5550,7 @@ function OfficeDashboard({user, dirDB, feesDB, academicRosterDB, attendanceDB, r
     stats.studying.forEach(s=>{const cls="Class "+s.clsNum;const annual=studentAnnualFee(cls,s.section,s.oldNew,structure);if(annual<=0)return;
       const paid=(s.admNo?(payByAdm[String(s.admNo)]||0):0)+(payByExact[cls+"||"+s.name]||0)+(!/\(/.test(String(s.name||""))?(payByName[cls+"||"+nmKey(s.name)]||0):0);
       const waiver=waiverFor(feesDB.data,s.admNo);const bal=Math.max(0,annual-waiver-paid);
-      const dn=feeDueNow(structure[cls]||[],paid,today(),waiver); // count the waiver toward installment coverage, else a fully-waived student shows a spurious late fine (Fees page passes it too)
+      const dn=feeDueNow(__feeHeadsFor(structure,cls,s.section),paid,today(),waiver); // count the waiver toward installment coverage, else a fully-waived student shows a spurious late fine (Fees page passes it too)
       const dueNow=dn.hasDates?Math.min(annual,dn.dueAmt):annual;
       const overdue=Math.max(0,dueNow+(dn.hasDates?dn.fineAmt:0)-waiver-paid);
       if(bal>0){rows.push({name:s.name,cls,section:normSection(cls,s.section),admNo:s.admNo||"",contact:_attPhone(s)||"",annual,waiver,paid,bal,overdue});total+=bal;overdueTotal+=overdue;if(overdue>0)overdueN++;}});
@@ -12921,7 +12951,7 @@ function StudentProfile({user,testsDB,examsDB,studentsDB,attendanceDB,wrongDB,fe
     const waiver=waiverFor(feesDB.data,padm);
     const balance=Math.max(0,annual-waiver-conc-cash);
     const paid=Math.max(0,annual-balance);
-    const _dn=feeDueNow(struct[cls]||[],cash,today(),conc+(waiver||0));
+    const _dn=feeDueNow(__feeHeadsFor(struct,cls,section),cash,today(),conc+(waiver||0));
     const overdue=Math.max(0,(_dn.hasDates?_dn.dueAmt+_dn.fineAmt:annual)-waiver-conc-cash);
     return{annual,paid,balance,overdue,pct:annual?Math.round(Math.min(paid,annual)/annual*100):0,cash,conc,waiver};
   },[feesDB&&feesDB.data,cls,student,padm,dirDB&&dirDB.data]);
@@ -15772,7 +15802,7 @@ function Fees({user,session,feesDB,studentsDB,academicRosterDB,dirDB,metaDB,inte
     const waiver=waiverFor(feesDB.data,stu.admNo);
     const bal=Math.max(0,ann-waiver-conc-cash);
     // Due-by-now (installment due dates) — a student is a real DEFAULTER only when an installment is past due + unpaid.
-    const dn=feeDueNow(structure[c]||[],cash,today(),conc+(waiver||0));
+    const dn=feeDueNow(__feeHeadsFor(structure,c,stu.section),cash,today(),conc+(waiver||0));
     const dueNow=dn.hasDates?Math.min(ann,dn.dueAmt):ann;
     const fine=dn.hasDates?dn.fineAmt:0;
     const overdue=Math.max(0,dueNow+fine-waiver-conc-cash);
@@ -15788,7 +15818,7 @@ function Fees({user,session,feesDB,studentsDB,academicRosterDB,dirDB,metaDB,inte
       const C={cls:c,annual,students:list.length,paid:0,unpaid:0,cleared:0,partial:0,collected:0,concession:0,waiver:0,billed:0,dues:0,overdue:0,overdueN:0,rows:[]};
       list.forEach(stu=>{if(stu.admNo)countedAdm.add(String(stu.admNo));const pi=payInfo(c,stu);C.collected+=pi.cash;C.concession+=pi.conc;C.waiver+=(pi.waiver||0);C.dues+=pi.bal;C.billed+=pi.annual;C.overdue+=pi.overdue;if(pi.overdue>0)C.overdueN++;
         if(pi.status==="unpaid")C.unpaid++;else{C.paid++;if(pi.status==="cleared")C.cleared++;else C.partial++;}
-        C.rows.push({student:stu.name,admNo:stu.admNo,cls:c,...pi});});
+        C.rows.push({student:stu.name,admNo:stu.admNo,cls:c,_sec:stu.section,...pi});});
       C.rows.sort((a,b)=>b.overdue-a.overdue||b.bal-a.bal||a.student.localeCompare(b.student));
       perClass.push(C);["students","paid","unpaid","cleared","partial","collected","concession","waiver","billed","dues","overdue","overdueN"].forEach(k=>T[k]+=C[k]);
     });
@@ -15896,7 +15926,7 @@ function Fees({user,session,feesDB,studentsDB,academicRosterDB,dirDB,metaDB,inte
 
   const printReceipt=(rec,paidBefore,conc=0)=>{
     const _rs=(rec.admNo&&rosterFor(rec.cls).find(s=>String(s.admNo)===String(rec.admNo)))||rosterFor(rec.cls).find(s=>s.name===rec.student)||(!/\(/.test(String(rec.student||""))&&(function(){var c=rosterFor(rec.cls).filter(s=>!/\(/.test(String(s.name||""))&&nmKey(s.name)===nmKey(rec.student));return c.length===1?c[0]:null;})())||{};const ann=annualForStu(rec.cls,_rs.section,_rs.oldNew);const waiver=waiverFor(feesDB.data,rec.admNo);const balAfter=Math.max(0,ann-waiver-conc-(paidBefore+rec.amount));
-    const heads=structure[rec.cls]||[];
+    const heads=__feeHeadsFor(structure,rec.cls,_rs.section);
     const dt=fmtDate(rec.date);
     let h=`<html><head><title>Receipt ${rec.receiptNo}</title><meta charset="utf-8"><style>
 *{box-sizing:border-box}body{font-family:'Times New Roman',Georgia,serif;padding:26px 30px;color:#1a1a1a;max-width:680px;margin:0 auto;line-height:1.5}
@@ -15964,7 +15994,7 @@ td.r,th.r{text-align:right}
       const _newConc=concGiven+(isConc?amt:0);
       const _bal=Math.max(0,ann-wv-_newConc-_newCash);
       const _pstruct=Object.assign({},__feeClasses(),(feesDB.data.__structure&&feesDB.data.__structure.classes)||{});
-      const _pdn=feeDueNow(_pstruct[cls]||[],_newCash,today(),_newConc+(wv||0));
+      const _pdn=feeDueNow(__feeHeadsFor(_pstruct,cls,selStu.section),_newCash,today(),_newConc+(wv||0));
       const _overdue=Math.max(0,(_pdn.hasDates?_pdn.dueAmt+_pdn.fineAmt:ann)-wv-_newConc-_newCash);
       const _status=(ann>0&&_bal<=0)?"cleared":((_newCash>0||_newConc>0)?"partial":"unpaid");
       if(portalIsLive)try{window.__fbSetDoc(window.__fbDoc(window.__db,"portalFees",String(selAdm)),{admNo:String(selAdm),name:student,cls,annual:ann,paid:_newCash,conc:_newConc,waiver:wv,bal:_bal,overdue:_overdue,status:_status,updatedAt:new Date().toISOString(),by:user.name}).catch(function(){});}catch(e){}
@@ -16074,7 +16104,7 @@ td.r,th.r{text-align:right}
     if(dueFilter==="overdue"&&!(r.overdue>0))return;
     if(dueFilter==="partpaid"&&!(r.cash>0&&r.bal>0))return;
     if(dueFilter==="balance"&&r.bal<=0)return;
-    if(dueFilter==="overdue"&&ageFilter&&!_inB(__feeAgeDays(structure[pc.cls]||[],r.cash+r.conc+(r.waiver||0),_t)))return;
+    if(dueFilter==="overdue"&&ageFilter&&!_inB(__feeAgeDays(__feeHeadsFor(structure,pc.cls,r._sec),r.cash+r.conc+(r.waiver||0),_t)))return;
     out.push(r);});});return out;};
   const exportDefaulters=()=>{
     const rows=[["Student","Class","Annual","Waiver","Paid (cash)","Concession","Overdue now","Balance (full year)","Status"].concat(prevYr?["Due from "+prevYr.from]:[]),
@@ -16192,9 +16222,10 @@ td.r,th.r{text-align:right}
           const hm=agg.perClass.map(pc=>{
             const heads=(structure[pc.cls]||[]).filter(h=>h&&Number(h.amount)>0).slice().sort((a,b)=>String(a.due||"").localeCompare(String(b.due||"")));
             if(!heads.length||!pc.rows.length)return null;
-            const cover=heads.map(()=>0);
-            pc.rows.forEach(r=>{let left=r.cash+r.conc+(r.waiver||0);for(let i=0;i<heads.length&&left>0;i++){const take=Math.min(left,Number(heads[i].amount||0));cover[i]+=take;left-=take;}});
-            const cells=heads.map((h,i)=>{const billed=Number(h.amount||0)*pc.rows.length;return{name:h.name||("Installment "+(i+1)),due:h.due||"",pct:billed?Math.round(cover[i]/billed*100):null,future:!!(h.due&&String(h.due)>_tdy)};});
+            const cover=heads.map(()=>0);const _ls=!!__feeList(),bill=heads.map(h=>_ls?0:Number(h.amount||0)*pc.rows.length);
+            pc.rows.forEach(r=>{const rh=_ls?__feeHeadsFor(structure,pc.cls,r._sec).filter(h=>h&&Number(h.amount)>0).slice().sort((a,b)=>String(a.due||"").localeCompare(String(b.due||""))):heads;if(_ls)rh.forEach((h,i)=>{if(i<bill.length)bill[i]+=Number(h.amount||0);});
+              let left=r.cash+r.conc+(r.waiver||0);for(let i=0;i<heads.length&&i<rh.length&&left>0;i++){const take=Math.min(left,Number(rh[i].amount||0));cover[i]+=take;left-=take;}});
+            const cells=heads.map((h,i)=>{const billed=bill[i];return{name:h.name||("Installment "+(i+1)),due:h.due||"",pct:billed?Math.round(cover[i]/billed*100):null,future:!!(h.due&&String(h.due)>_tdy)};});
             return {cls:pc.cls,n:pc.rows.length,cells};
           }).filter(Boolean);
           if(!hm.length)return null;
@@ -16274,7 +16305,7 @@ td.r,th.r{text-align:right}
         const pickStu=(r)=>{if(collectDirty&&!window.confirm("Discard this unrecorded fee receipt and choose another student?"))return;const _pn=r.name||r.student;const full=(r.admNo&&allStu.find(s=>String(s.admNo)===String(r.admNo)))||allStu.find(s=>s.cls===(r.cls||cls)&&s.name===_pn)||(!/\(/.test(String(_pn||""))&&(function(){var c=allStu.filter(s=>s.cls===(r.cls||cls)&&s.name&&!/\(/.test(s.name)&&nmKey(s.name)===nmKey(_pn));return c.length===1?c[0]:null;})())||r;const pi=payInfo(full.cls,full);const amt=String(pi.overdue>0?pi.overdue:(pi.bal>0?pi.bal:""));const pd=today();setLastReceipt(null);setConcMsg("");setGOpen(false);setGq(full.name);setCls(full.cls);setStudent(full.name);setMode("Cash");setPayRef("");setNote("");setPayDate(pd);setIsConc(false);setAmount(amt);setCollectBase(JSON.stringify({student:full.name,cls:full.cls,amount:amt,mode:"Cash",note:"",payDate:pd,payRef:"",isConc:false}));window.__feesDirty="";};
         const resetStu=()=>{if(collectDirty&&!window.confirm("Discard this unrecorded fee receipt?"))return;setLastReceipt(null);setConcMsg("");setStudent("");setGq("");setAmount("");setPayRef("");setNote("");setIsConc(false);setCollectBase("");window.__feesDirty="";};
         const cur=student?{name:student,cls,admNo:selAdm,section:selStu.section,oldNew:selStu.oldNew,father:(dirByAdm[String(selAdm)]||{}).father||"",mother:(dirByAdm[String(selAdm)]||{}).mother||"",address:(dirByAdm[String(selAdm)]||{}).address||"",phone:_feePhone(selAdm)}:null;
-        const heads=structure[cls]||[];
+        const heads=__feeHeadsFor(structure,cls,selStu.section);
         const sched=(()=>{const arr=heads.slice().sort((a,b)=>String(a.due||"").localeCompare(String(b.due||"")));let cum=0;const p=(myInfo.cash||0)+(myInfo.conc||0)+(myInfo.waiver||0);/* waiver+concession cover installments too */return arr.map((h,i)=>{const amt=Number(h.amount||0);cum+=amt;const covered=p>=cum-0.5;const isDue=!h.due||String(h.due)<=today();return{label:h.name||("Installment "+(i+1)),amount:amt,due:h.due,status:covered?"paid":(isDue?"due":"up"),fine:(isDue&&!covered)?Number(h.fine||0):0};});})();
         const ledger=cur?payments.filter(p=>__payHits(p,cur.admNo,cur.cls,cur.name)).sort((a,b)=>String(b.date||b.createdAt||"").localeCompare(String(a.date||a.createdAt||""))):[];
         const cashLedger=ledger.filter(p=>!p.disc);const ledgerPaid=cashLedger.reduce((a,p)=>a+Number(p.amount||0),0); // CASH only — concessions ride separately
@@ -16606,7 +16637,7 @@ td.r,th.r{text-align:right}
         const amtOf=(r)=>dueFilter==="overdue"?r.overdue:r.bal;
         const _tdy=today();
         // age of the oldest unmet past-due installment (only meaningful on the Overdue view)
-        const ageOf=(r,cls)=>__feeAgeDays(structure[cls]||[],r.cash+r.conc+(r.waiver||0),_tdy);
+        const ageOf=(r,cls)=>__feeAgeDays(__feeHeadsFor(structure,cls,r._sec),r.cash+r.conc+(r.waiver||0),_tdy);
         const inBucket=(d)=>ageFilter==="1-7"?(d<=7):ageFilter==="8-30"?(d>=8&&d<=30):ageFilter==="31-60"?(d>=31&&d<=60):ageFilter==="61+"?(d>=61):true; // d===0 (due today / fine-only) belongs in ≤7 — matches the cockpit
         // "partpaid" = actually paid some CASH but not the full year yet (paid>0 AND balance>0)
         const groups0=agg.perClass.filter(pc=>!defCls||pc.cls===defCls).map(pc=>({cls:pc.cls,rows:pc.rows.filter(r=>dueFilter==="overdue"?r.overdue>0:dueFilter==="unpaid"?r.status==="unpaid":dueFilter==="partpaid"?(r.cash>0&&r.bal>0):dueFilter==="balance"?r.bal>0:true),due:0})).filter(g=>g.rows.length>0);
@@ -16733,6 +16764,15 @@ td.r,th.r{text-align:right}
       {sub==="structure"&&<InsPanel title="Fee structure" sub="Define annual fee heads per class — used to compute dues & collection">
         <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:16}}>{ALL_CLASSES.map(c=><button key={c} className={"ap-pill"+(structCls===c?" on":"")} onClick={()=>changeFeeStructureClass(c)}>{c}</button>)}</div>
         <div style={{fontSize:12,color:"var(--c-64)",marginBottom:10,maxWidth:560,lineHeight:1.5}}>Set an optional <b>due date</b> per installment — a head is only counted as <i>overdue</i> after its date passes. Add an optional <b>late fee</b> charged once that date is crossed and the head is still unpaid. Leave the date blank for heads that are always due.</div>
+        {(()=>{const L=__feeList();if(!L)return null;const cn=String(structCls).replace("Class ","").trim(),st=L.stream[cn],sum=a=>a.reduce((x,y)=>x+Number(y||0),0),adm=__admFee(structCls),yr=sum((structure[structCls]||[]).map(h=>h.amount));
+          const box={background:"var(--c-fa)",border:"1px solid var(--c-ec)",borderRadius:6,padding:"10px 12px",marginBottom:12,maxWidth:560,fontSize:12.5,color:"var(--ap-ink)",lineHeight:1.55};
+          if(!L.classes[structCls])return <div style={box}>{structCls} is not on the 2027-28 fee list, so last year's amounts are used until you save new ones here.</div>;
+          return(<div style={box}>
+            <div style={{fontWeight:700,marginBottom:4}}>School fee list 2027-28</div>
+            <div>Admission fee, new pupils only: <b>{inr(adm)}</b>{!st&&adm>0?" · a new pupil's year is "+inr(yr+adm):""}</div>
+            {st&&<div style={{marginTop:6}}>{[["SCI","Science (A Maths, B Biology)"],["SCICOM","Science + Computer"],["COMM","Commerce (C), Humanities (D)"],["COMMCOM","Commerce or Humanities + Computer"]].map(([k,l])=><div key={k} style={{borderTop:"1px solid var(--c-ec)",padding:"5px 0"}}><div style={{color:"var(--c-64)",fontSize:11.5}}>{l}</div><span>{st[k].map(a=>a.toLocaleString("en-IN")).join(" + ")} = <b>{inr(sum(st[k]))}</b>{adm>0?" · new "+inr(sum(st[k])+adm):""}</span></div>)}
+              <div style={{color:"var(--c-64)",marginTop:4}}>Class {cn} pupils pay their stream's amounts above. The amounts below are used only for a pupil whose stream is not known; the due dates and late fees below apply to everyone.</div></div>}
+          </div>);})()}
         <div style={{display:"flex",flexDirection:"column",gap:10,maxWidth:560}}>
           {draft.map((h,i)=>(<div key={i} style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",background:"var(--c-fa)",border:"1px solid var(--c-ec)",borderRadius:6,padding:"10px 12px"}}>
             <input value={h.name} onChange={e=>{const d=[...draft];d[i]={...d[i],name:e.target.value};setDraft(d);}} placeholder="Fee head (e.g. Tuition – Term 1)" className="ss-input" style={{flex:"1 1 180px",minWidth:140,padding:"9px 12px",borderRadius:6,fontSize:13}}/>
@@ -16855,7 +16895,7 @@ function DirectoryProfile({stu, testsDB, examsDB, studentsDB, attendanceDB, wron
     const wv=waiverInfo(feesDB.data,adm);const waiver=wv?Number(wv.amount||0):0;
     const bal=Math.max(0,annual-waiver-conc-cash);
     const status=(annual>0&&bal<=0)?"cleared":((cash>0||conc>0)?"partial":"unpaid");
-    const _dn=feeDueNow(struct[feeCls]||[],cash,today(),conc+(waiver||0));
+    const _dn=feeDueNow(__feeHeadsFor(struct,feeCls,stu.section),cash,today(),conc+(waiver||0));
     const overdue=Math.max(0,(_dn.hasDates?_dn.dueAmt+_dn.fineAmt:annual)-waiver-conc-cash);
     const hist=ps.slice().sort((a,b)=>String(b.date||b.createdAt||"").localeCompare(String(a.date||a.createdAt||"")));
     return{annual,cash,conc,waiver,waiverReason:wv?wv.reason:"",bal,overdue,status,hist};
@@ -17494,7 +17534,7 @@ function StudentDirectory({user, dirDB, testsDB, examsDB, studentsDB, attendance
     const pay={},conc={};Object.keys((feesDB&&feesDB.data)||{}).forEach(id=>{if(id.startsWith("__"))return;const p=feesDB.data[id];if(!p||!p.admNo)return;const k=String(p.admNo);if(p.disc)conc[k]=(conc[k]||0)+Number(p.amount||0);else pay[k]=(pay[k]||0)+Number(p.amount||0);});
     const struct=Object.assign({},__feeClasses(),(feesDB&&feesDB.data&&feesDB.data.__structure&&feesDB.data.__structure.classes)||{});
     const m={};all.forEach(s=>{const a=String(s.admNo||"");if(!a)return;const ao=att[a];const attPct=ao&&ao.t>=3?Math.round(ao.p/ao.t*100):null;let dues=null,overdue=null;
-      if(canFees){const cls=/sip/i.test(String(s.clsNum||s.cls||""))?"Class SIP":("Class "+(s.clsNum||s.cls));const annual=(typeof studentAnnualFee==="function")?studentAnnualFee(cls,s.section,s.oldNew,struct):0;const w=(typeof waiverFor==="function")?waiverFor(feesDB.data,a):0;const cc=conc[a]||0;dues=Math.max(0,annual-w-cc-(pay[a]||0));const dn=(typeof feeDueNow==="function")?feeDueNow(struct[cls]||[],pay[a]||0,today(),cc+w):{hasDates:false};overdue=dn.hasDates?Math.max(0,Math.min(annual,dn.dueAmt)+dn.fineAmt-w-cc-(pay[a]||0)):dues;}
+      if(canFees){const cls=/sip/i.test(String(s.clsNum||s.cls||""))?"Class SIP":("Class "+(s.clsNum||s.cls));const annual=(typeof studentAnnualFee==="function")?studentAnnualFee(cls,s.section,s.oldNew,struct):0;const w=(typeof waiverFor==="function")?waiverFor(feesDB.data,a):0;const cc=conc[a]||0;dues=Math.max(0,annual-w-cc-(pay[a]||0));const dn=(typeof feeDueNow==="function")?feeDueNow(__feeHeadsFor(struct,cls,s.section),pay[a]||0,today(),cc+w):{hasDates:false};overdue=dn.hasDates?Math.max(0,Math.min(annual,dn.dueAmt)+dn.fineAmt-w-cc-(pay[a]||0)):dues;}
       m[a]={attPct,dues,overdue};});
     return m;
   },[attendanceDB.data,feesDB&&feesDB.data,all,canFees]);
@@ -26675,7 +26715,7 @@ function buildSchoolContext(dbs,includeFees){
     var ai=attIdx[s.adm],attp=ai&&ai.t?Math.round(ai.p/ai.t*100):"-";
     var mi=markIdx[s.adm],avg=mi&&mi.m?Math.round(mi.s/mi.m*100):"-";
     var row=[s.name,s.cls.replace("Class ","")+(s.sec?"-"+s.sec:""),s.adm];
-    if(includeFees){var pi=payIdx[s.adm]||{cash:0,conc:0};var annual=(typeof studentAnnualFee==="function")?studentAnnualFee(s.cls,s.sec,s.oldNew,struct):0;var bal=Math.max(0,annual-pi.cash-pi.conc);var _dn=(typeof feeDueNow==="function")?feeDueNow(struct[s.cls]||[],pi.cash,today(),pi.conc||0):{hasDates:false};var overdue=Math.max(0,(_dn.hasDates?_dn.dueAmt+_dn.fineAmt:annual)-pi.conc-pi.cash);totalDue+=bal;totalOverdue+=overdue;totalColl+=pi.cash;row.push(overdue>0?overdue:0);}
+    if(includeFees){var pi=payIdx[s.adm]||{cash:0,conc:0};var annual=(typeof studentAnnualFee==="function")?studentAnnualFee(s.cls,s.sec,s.oldNew,struct):0;var bal=Math.max(0,annual-pi.cash-pi.conc);var _dn=(typeof feeDueNow==="function")?feeDueNow(__feeHeadsFor(struct,s.cls,s.sec),pi.cash,today(),pi.conc||0):{hasDates:false};var overdue=Math.max(0,(_dn.hasDates?_dn.dueAmt+_dn.fineAmt:annual)-pi.conc-pi.cash);totalDue+=bal;totalOverdue+=overdue;totalColl+=pi.cash;row.push(overdue>0?overdue:0);}
     row.push(attp,avg);
     out.push(row.join("|"));});
   if(includeFees)out.push("\nFEE TOTALS: collected ≈ ₹"+totalColl.toLocaleString("en-IN")+" · outstanding now (overdue) ≈ ₹"+totalOverdue.toLocaleString("en-IN")+" · full-year balance ≈ ₹"+totalDue.toLocaleString("en-IN")+".");
