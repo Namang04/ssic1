@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const grab = (name) => { const i = src.search(new RegExp('^function ' + name + '\\(', 'm')); if (i < 0) { console.error('  missing ' + name); process.exit(2); }
   let d = 0, j = src.indexOf('{', i); for (;; j++) { const c = src[j]; if (c === '{') d++; else if (c === '}') { if (--d === 0) break; } } return src.slice(i, j + 1); };
-(0, eval)([src.match(/^var _SR_STREAM=.*$/m)[0].replace(/^var /, 'globalThis.'), grab('_rosterSec'), grab('__sectionAZ'), grab('__marksheetAZ')].join('\n'));
+(0, eval)([src.match(/^var _SR_STREAM=.*$/m)[0].replace(/^var /, 'globalThis.'), grab('_rosterSec'), grab('__sectionAZ'), grab('__marksheetAZ'), grab('__sheetSecs')].join('\n'));
 let pass = 0, fail = 0; const ok = (n, c) => { c ? pass++ : (fail++, console.log('  FAIL:', n)); };
 const names = l => l.map(s => s.name).join(",");
 const c8 = [{ name: "SHAURYA PRATAP SINGH", section: "B", admNo: "9" }, { name: "SONAKSHI SAHANI", section: "A", admNo: "8" }, { name: "DEVANSH BUDHWANI", section: "A", admNo: "7" },
@@ -27,4 +27,9 @@ const ms = [{ student: "ZARA", rank: 1, pct: 95 }, { student: "bina", rank: 2, p
 const msWas = JSON.stringify(ms), az = __marksheetAZ(ms, x => (x.student.match(/\d+/) || [""])[0]);
 ok('marksheet A-Z: names in order, no-marks pupils in their place', az.map(x => x.student).join() === "ANIL,bina,RAM (21),RAM (3),ZARA");
 ok('marksheet A-Z: every rank stays with its pupil',     az.every(x => ms.includes(x)) && az.length === ms.length && JSON.stringify(ms) === msWas);
+// Section picker for marksheets (2026-12-28)
+ok('a teacher of one section can pick it',                __sheetSecs(["A", "B", "C"], ["B"]).join() === "B");
+ok('taught and class-teacher sections, once each, in order', __sheetSecs(["A", "B", "C"], ["C", "A", "A"]).join() === "A,C");
+ok('leadership can pick every section',                   __sheetSecs(["A", "B"], ["A", "B"]).join() === "A,B");
+ok('a one-section class needs no picker',                 __sheetSecs(["A"], ["A"]).length === 0 && __sheetSecs([], []).length === 0);
 console.log(`\n  ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

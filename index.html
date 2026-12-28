@@ -14181,6 +14181,10 @@ function __sectionAZ(list,secOf,onlySec){
 // Marksheet in A-Z (Director, 2026-12-28): the SAME rows, already ranked, in name order. Pupils with no marks keep their
 // place in the alphabet. Only the order changes, never a rank or a mark.
 function __marksheetAZ(rows,admOf){return __sectionAZ((rows||[]).map(function(x){return {name:x.student,admNo:admOf(x),row:x};}),function(){return "";}).map(function(o){return o.row;});}
+// Sections offered on the Report Cards tab. `all` = the sections on the class list, `mine` = the ones this person may pick.
+// A teacher of ONE section gets it too (Director, 2026-12-28): the picker used to need two, so that teacher could only
+// print the whole class. A class with a single section needs no picker.
+function __sheetSecs(all,mine){return (all||[]).length>1?all.filter(function(s){return (mine||[]).indexOf(s)>=0;}):[];}
 function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,examClasses=__academicClasses(),reportsOnly=false}){
   const teacherExamScoped=user.role==="teacher"&&user.coordinator!==true;
   // Which sections this teacher is class teacher of. The signed-in profile can lag behind the shared
@@ -14348,6 +14352,8 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
   const visibleSecsFor=(c)=>{const rs=[...new Set((rosterObjsOf(c)||[]).map(s=>_rosterSec(s.section,c)).filter(Boolean))].sort();
     if(canViewAllSecEx)return rs;const t=getTeacherSections(user,c).map(x=>_rosterSec(x,c));
     const inter=rs.filter(s=>t.indexOf(s)>=0);return inter.length?inter:rs;};
+  // Report Cards tab: the sections they teach, plus the section they are class teacher of.
+  const sheetSecsFor=c=>__sheetSecs([...new Set((rosterObjsOf(c)||[]).map(s=>_rosterSec(s.section,c)).filter(Boolean))].sort(),visibleSecsFor(c).concat(_ctSectsFor(c)));
   const rosterOf=c=>rosterObjsOf(c).map(s=>s.name);
   const sectionsOf=c=>{var m={};rosterObjsOf(c).forEach(s=>{if(s.name)m[s.name]=_rosterSec(s.section,c);});return m;};
   const admOfExam=(c,stu)=>{var h=rosterObjsOf(c).find(s=>s.name===stu);return h?h.admNo:"";};
@@ -15343,7 +15349,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
       })()}
       {tab==="reports"&&<div>
         <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:14,flexWrap:"wrap"}}><ExamPicker/>
-          {exam&&(()=>{const _secs=visibleSecsFor(exam.cls);return _secs.length>1?(<select value={msSec} onChange={e=>setMsSec(e.target.value)} className="ss-input" title="View & print the whole class or one section" style={{padding:"9px 12px",borderRadius:6,fontSize:13,fontWeight:600}}>
+          {exam&&(()=>{const _secs=sheetSecsFor(exam.cls);return _secs.length>0?(<select value={msSec} onChange={e=>setMsSec(e.target.value)} aria-label="Marksheet section" className="ss-input" title="View & print the whole class or one section" style={{padding:"9px 12px",borderRadius:6,fontSize:13,fontWeight:600}}>
             <option value="">All sections</option>
             {_secs.map(sc=><option key={sc} value={sc}>Section {sc}</option>)}
           </select>):null;})()}
