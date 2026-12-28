@@ -1549,7 +1549,7 @@ const __BRANCH_FEE_CLASSES={surajkund:(function(){var c={};
   return c;})()};
 const __BRANCH_ADMISSION={surajkund:{Nursery:3500,LKG:3500,UKG:3500,"Class 1":4000,"Class 2":4000,"Class 3":4000,"Class 4":4000,"Class 5":4000,"Class 6":4500,"Class 7":4500,"Class 8":4500,"Class 9":5000,"Class 10":5000,"Class 11":5000,"Class 12":5000}};
 const __BRANCH_STREAM={surajkund:{"11":{A:64000,B:64000,C:62500,D:62500},"12":{A:68500,B:68500,C:67000,D:67000}}}; // base (= installment sum, no admission); studentAnnualFee adds admission for new
-function __feeClasses(){var b=window.__currentBranch||"greencity";return __BRANCH_FEE_CLASSES[b]||(b==="greencity"?DEFAULT_FEE_STRUCTURE:{});}
+function __feeClasses(){var b=window.__currentBranch||"greencity";return __feeDatesFor(__BRANCH_FEE_CLASSES[b]||(b==="greencity"?DEFAULT_FEE_STRUCTURE:{}),window.__storeTag||"",false);}
 function __admFee(cls){var b=window.__currentBranch||"greencity";var m=__BRANCH_ADMISSION[b];return (m&&m[cls]!=null)?m[cls]:(STU_ADMISSION_FEE[cls]||0);}
 function streamFeeOf(cn,sec){var s=String(sec||"").toUpperCase();var comp=s.indexOf("COMP")>=0;
   if(cn==="11"||cn==="12"){var bs=__BRANCH_STREAM[window.__currentBranch||"greencity"];
@@ -1600,7 +1600,7 @@ function __feeAgeDays(heads,covered,today){
   if(!hit)return 0;
   // A blank due (the saved structure leaves Installment I dateless = payable at once) ages from the
   // session start — Indian AY runs April→March, so derive it from `today` rather than hardcoding a year.
-  if(!firstDue){var t=new Date(today+"T12:00");var y=t.getMonth()>=3?t.getFullYear():t.getFullYear()-1;firstDue=y+"-04-01";}
+  if(!firstDue)firstDue=__feeYearStart(today);
   var d=Math.floor((new Date(today)-new Date(firstDue))/864e5);
   return d>0?d:0;
 }
@@ -1661,7 +1661,27 @@ function __storeColl(base,sess){return __storeName(base,__sessTag(sess));}
 // Fee structure and waivers are single documents shared by the fees collection. A later session reads its own
 // copy, "__structure__y2728", falling back to the nearest earlier year; 2026-27 only ever sees the plain document.
 const __SESSION_FEE_DOCS=["__structure","__waivers"];
-function __sessDocs(data,tag){var out={},best={};Object.keys(data||{}).forEach(function(k){if(k.indexOf("__")!==0)return;var m=k.match(/^(__.+)__y(\d{4})$/),b=m?m[1]:k,t=m?m[2]:"";if(t&&(!tag||t>tag))return;if(best[b]===undefined||t>best[b]){best[b]=t;out[b]=data[k];}});return out;}
+function __sessDocs(data,tag){var out={},best={};Object.keys(data||{}).forEach(function(k){if(k.indexOf("__")!==0)return;var m=k.match(/^(__.+)__y(\d{4})$/),b=m?m[1]:k,t=m?m[2]:"";if(t&&(!tag||t>tag))return;if(best[b]===undefined||t>best[b]){best[b]=t;out[b]=data[k];}});
+  if(tag&&out.__structure&&out.__structure.classes)out.__structure=__feeDocFor(out.__structure,tag,best.__structure===tag);return out;}
+// A session with no fee structure of its own borrows last year's, and used to borrow its DUE DATES too: a child
+// admitted in December 2026 for 2027-28 was shown July and October 2026 as overdue, with late fines, months before
+// joining (2026-12-28). The amounts are still borrowed; the dates move on by whole years into the session in use.
+// A structure saved FOR that session keeps the dates typed into it, unless a class's last date is before February
+// of the starting year: that class is an untouched copy of last year's (saving one class stores all of them).
+// 2026-27 has no tag and comes back exactly as it is.
+function __feeDatesFor(classes,tag,own){if(!tag||!classes)return classes;var sy=2000+Number(String(tag).slice(0,2)),out={};
+  Object.keys(classes).forEach(function(c){var hs=classes[c],last="";out[c]=hs;if(!Array.isArray(hs))return;
+    hs.forEach(function(h){var d=String((h&&h.due)||"");if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>last)last=d;});if(!last)return;
+    var n=sy-(Number(last.slice(0,4))-(Number(last.slice(5,7))<4?1:0));if(n<=0||(own&&last>=sy+"-02-01"))return;
+    out[c]=hs.map(function(h){var d=String((h&&h.due)||"");if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return h;return Object.assign({},h,{due:(Number(d.slice(0,4))+n)+(d.slice(4)==="-02-29"?"-02-28":d.slice(4))});});});
+  return out;}
+// Same object back for the same document: the Fee Structure form reloads whenever this changes identity, and would
+// otherwise wipe what is being typed on every render.
+var __feeDocMemo=new WeakMap();
+function __feeDocFor(doc,tag,own){var m=__feeDocMemo.get(doc);if(!m){m={};__feeDocMemo.set(doc,m);}var k=tag+(own?"o":"");if(!m[k])m[k]=Object.assign({},doc,{classes:__feeDatesFor(doc.classes,tag,own)});return m[k];}
+// An installment with no due date is owed from the first day of the session: the one in use if it is a later one,
+// else the April-to-March year `today` falls in.
+function __feeYearStart(today){var tg=(typeof window!=="undefined"&&window.__storeTag)||"";if(tg)return (2000+Number(tg.slice(0,2)))+"-04-01";var t=new Date(today+"T12:00");return (t.getMonth()>=3?t.getFullYear():t.getFullYear()-1)+"-04-01";}
 function __liveTagKey(){return "ssic_live_tag_"+((typeof window!=="undefined"&&window.__currentBranch)||"greencity");}
 function __loadLiveTag(){try{return localStorage.getItem(__liveTagKey())||"";}catch(e){return "";}}
 if(typeof window!=="undefined"&&window.__storeTag===undefined)window.__storeTag=__loadLiveTag();
@@ -4124,7 +4144,7 @@ function DirectorDashboard({user,studentsDB,staffAttDB,attendanceDB,leaveDB,fees
         const overdue=Math.max(0,Math.min(cum,annual)-waiver-paid);
         if(overdue<=0||!hit)return;
         // blank due (dateless Installment I in the saved structure) = owed since the session started (April 1)
-        if(!firstDue){const t=new Date(today+"T12:00");const y=t.getMonth()>=3?t.getFullYear():t.getFullYear()-1;firstDue=y+"-04-01";}
+        if(!firstDue)firstDue=__feeYearStart(today);
         const age=Math.floor((new Date(today)-new Date(firstDue))/dayMs);
         if(age<=7)buckets.b1+=overdue;else if(age<=30)buckets.b2+=overdue;else if(age<=60)buckets.b3+=overdue;else buckets.b4+=overdue;});
     });

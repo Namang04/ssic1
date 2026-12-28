@@ -18,7 +18,7 @@ globalThis._rosterSec = (s) => s || ''; globalThis._attPhone = (s) => (s && s.co
 globalThis.nmKey = (s) => String(s || '').toLowerCase();
 const names = ['__BASE_SESSION', '__SESSION_STORE', '__BRANCH_SCOPED', '__SESSION_FEE_DOCS'];
 (0, eval)([line(/^const __BRANCH_SCOPED=.*$/m), line(/^const __BASE_SESSION=.*$/m), line(/^const __SESSION_STORE=.*$/m), line(/^const __SESSION_FEE_DOCS=.*$/m),
-  grab('__sessTag'), grab('__storeName'), grab('_bcoll'), grab('__storeColl'), grab('__sessDocs'), grab('__clsTokLabel'), grab('__admInBrack'), grab('__payIndex'), grab('__payHitsIdx'),
+  grab('__sessTag'), grab('__storeName'), grab('_bcoll'), grab('__storeColl'), grab('__sessDocs'), grab('__feeDatesFor'), line(/^var __feeDocMemo=.*$/m), grab('__feeDocFor'), grab('__clsTokLabel'), grab('__admInBrack'), grab('__payIndex'), grab('__payHitsIdx'),
   grab('__promotionPlan'), grab('__openingDoc'), grab('__prevYearDues'), grab('__rosterCaches'), grab('__carryDoc'), grab('__clsByAdm')].join('\n') +
   '\n' + ['__sessTag', '__storeName', '_bcoll', '__storeColl', '__sessDocs', '__promotionPlan', '__openingDoc', '__prevYearDues', '__rosterCaches', '__carryDoc', '__clsByAdm', ...names].map(n => `globalThis.${n}=${n};`).join(''));
 let pass = 0, fail = 0; const ok = (n, c) => { c ? pass++ : (fail++, console.log('  FAIL:', n)); };
