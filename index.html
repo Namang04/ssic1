@@ -2058,6 +2058,12 @@ function __examMarkOf(ex,subjName,adm,name){
   }
   return __rowValFor(mn,adm,name);
 }
+// MARKS PRINT AS ENTERED (Director, 2026-12-29: "if its in decimal let it be decimal even the percentage"). A Class 8 unit
+// test printed 149.5 as 150, so two pupils showed 150/160 with 94% and 93%. __mk prints a mark with its decimals; __pctx is
+// the exact percentage, to two places and only where needed (95, 92.5, 93.44). Grades and pass/fail still go by `pct`, the
+// whole-number percentage they always used, so no grade moved. The report card's /10 and /80 parts stay whole marks (2026-10-12).
+function __mk(v){return (v==null||v===""||isNaN(Number(v)))?v:Math.round(Number(v)*100)/100;}
+function __pctx(obt,max){return max>0?Math.round(obt/max*10000)/100:0;}
 function __examPerfFor(examsData,clsLabel,adm,name){
   var out=[];var norm=function(c){return String(c||"").replace(/^class\s+/i,"").trim().toLowerCase();};
   Object.keys(examsData||{}).forEach(function(id){
@@ -2075,7 +2081,7 @@ function __examPerfFor(examsData,clsLabel,adm,name){
     });
     if(!has)return;
     var pct=max?Math.round(obt/max*100):0;
-    out.push({id:id,exam:ex.name,term:ex.term||"",date:ex.date||"",obt:obt,max:max,pct:pct,grade:gradeOf(pct).l,anyFail:anyFail,subjects:subs});
+    out.push({id:id,exam:ex.name,term:ex.term||"",date:ex.date||"",obt:__mk(obt),max:max,pct:pct,pctx:__pctx(obt,max),grade:gradeOf(pct).l,anyFail:anyFail,subjects:subs});
   });
   out.sort(function(a,b){return String(a.date||"").localeCompare(String(b.date||""));});
   return out;
@@ -3301,7 +3307,7 @@ const Sel=({value,onChange,options,style={}})=>(
 );
 const Lbl=({c})=><div style={{fontSize:11,fontWeight:700,color:"var(--c-64)",textTransform:"uppercase",letterSpacing:1.5,marginBottom:5}}>{c}</div>;
 const Card=({children,style={}})=><div className="ss-card" style={{background:"var(--c-fff)",borderRadius:8,border:"1px solid var(--c-ecf)",boxShadow:"none",overflow:"hidden",...style}}>{children}</div>;
-const GBadge=({p})=>{const g=gradeOf(p);return<span style={{background:g.bg,color:g.c,borderRadius:6,padding:"3px 10px",fontSize:11,fontWeight:700,fontFamily:"var(--ss-font)"}}>{g.l} · {p}%</span>;};
+const GBadge=({p,exact})=>{const g=gradeOf(p); /* exact = the figure to print when it carries decimals; the letter always comes from p */return<span style={{background:g.bg,color:g.c,borderRadius:6,padding:"3px 10px",fontSize:11,fontWeight:700,fontFamily:"var(--ss-font)"}}>{g.l} · {exact==null?p:exact}%</span>;};
 const Bar=({p})=>{const g=gradeOf(p);return<div style={{height:6,background:"var(--c-e6)",borderRadius:99}}><div style={{width:`${p}%`,height:"100%",background:g.c,borderRadius:99,transition:"width .4s"}}/></div>;};
 const Btn=({children,onClick,v="pri",style={},disabled=false})=>{
   const s={pri:{background:"var(--btn-pri-bg)",color:"#fff",border:"none",boxShadow:"none"},ghost:{background:"var(--c-fff)",color:"var(--c-1e)",border:"1px solid var(--c-d2)"},ok:{background:"#e7f8ee",color:"var(--tx-grn)",border:"none"},del:{background:"var(--bg-red)",color:"var(--tx-red)",border:"none"},warn:{background:"var(--bg-amb)",color:"var(--tx-org2)",border:"none"}};
@@ -13115,7 +13121,7 @@ th{background:#0d1b2a;color:#fff;font-weight:600}td.l{text-align:left;font-weigh
           <div key={e.id} style={{padding:"15px 20px",borderTop:"1px solid var(--c-f0)"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
               <div style={{minWidth:0}}><div style={{fontSize:14,fontWeight:650,color:"var(--ap-ink)"}}>{e.exam}{e.term?<span style={{fontWeight:500,color:"var(--ap-muted)"}}> · {e.term}</span>:null}</div><div style={{fontSize:12,color:"var(--ap-faint)",marginTop:2}}>{e.date||""}{e.max>0?" · "+e.obt+"/"+e.max:" · grades only"}{e.max>0&&e.anyFail?<span style={{color:"var(--tx-red)",fontWeight:700}}> · needs improvement</span>:null}</div></div>
-              {e.max>0&&<div style={{display:"flex",gap:11,alignItems:"center"}}><span style={{fontSize:17,fontWeight:800,color:gcolor(e.pct),fontFamily:"var(--ss-font)"}}>{e.pct}%</span><GBadge p={e.pct}/></div>}
+              {e.max>0&&<div style={{display:"flex",gap:11,alignItems:"center"}}><span style={{fontSize:17,fontWeight:800,color:gcolor(e.pct),fontFamily:"var(--ss-font)"}}>{e.pctx}%</span><GBadge p={e.pct} exact={e.pctx}/></div>}
             </div>
             {e.max>0&&<div style={{marginTop:9}}><Bar p={e.pct}/></div>}
             <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:10}}>{e.subjects.map(function(su,i){return(<span key={i} style={{fontSize:11.5,fontWeight:600,borderRadius:6,padding:"3px 10px",background:su.absent?"var(--bg-red)":(su.graded?"var(--bg-pur)":"var(--c-f5)"),color:su.absent?"var(--tx-red)":(su.graded?"var(--tx-pur)":"var(--ap-ink2)")}}>{su.name}: {su.graded?su.grade:(su.absent?"AB":su.mark+"/"+su.max)}</span>);})}</div>
@@ -13577,9 +13583,9 @@ function ParentView({user,testsDB,examsDB,studentsDB,academicRosterDB,attendance
               const mx=Number(s.max)||100,ab=/^a/i.test(String(v).trim());
               if(ab){max+=mx;subs.push({name:s.name,marks:null,max:mx,ab:true});return;}
               const m=Number(v);if(isNaN(m))return;
-              obt+=m;max+=mx;subs.push({name:s.name,marks:m,max:mx,pct:mx?Math.round(m/mx*100):0});
+              obt+=m;max+=mx;subs.push({name:s.name,marks:m,max:mx,pct:mx?Math.round(m/mx*100):0,pctx:__pctx(m,mx)});
             });
-            return any?{id:ex.id||ex.name,name:ex.name||"Examination",when:ex.date||ex.at||"",subs,obt,max,pct:max?Math.round(obt/max*100):null}:null;
+            return any?{id:ex.id||ex.name,name:ex.name||"Examination",when:ex.date||ex.at||"",subs,obt:__mk(obt),max,pct:max?Math.round(obt/max*100):null,pctx:max?__pctx(obt,max):null}:null;
           }).filter(Boolean)
           .sort((a,b)=>String(b.when).localeCompare(String(a.when)));
         if(!rows.length)return null;
@@ -13590,7 +13596,7 @@ function ParentView({user,testsDB,examsDB,studentsDB,academicRosterDB,attendance
               <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10,flexWrap:"wrap",marginBottom:10}}>
                 <div><div style={{fontWeight:700,fontSize:15,color:"var(--ap-ink)"}}>{r.name}</div>
                   <div style={{fontSize:11,color:"var(--c-64)",marginTop:2}}>{r.subs.length} subject{r.subs.length===1?"":"s"}{r.when?" · "+fmtDate(r.when):""}</div></div>
-                {r.pct!==null&&<div style={{textAlign:"right"}}><div style={{fontSize:20,fontWeight:800,fontFamily:"var(--ss-font)",color:"var(--ap-ink)"}}>{r.obt}<span style={{fontSize:12,color:"var(--c-64)"}}>/{r.max}</span></div><GBadge p={r.pct}/></div>}
+                {r.pct!==null&&<div style={{textAlign:"right"}}><div style={{fontSize:20,fontWeight:800,fontFamily:"var(--ss-font)",color:"var(--ap-ink)"}}>{r.obt}<span style={{fontSize:12,color:"var(--c-64)"}}>/{r.max}</span></div><GBadge p={r.pct} exact={r.pctx}/></div>}
               </div>
               {r.pct!==null&&<div style={{marginBottom:10}}><Bar p={r.pct}/></div>}
               <div className="mscroll">
@@ -13602,7 +13608,7 @@ function ParentView({user,testsDB,examsDB,studentsDB,academicRosterDB,attendance
                         <td style={{padding:"7px 0",textAlign:"right",fontFamily:"var(--ss-font)",fontWeight:700,color:s.ab?"var(--tx-red)":"var(--ap-ink)"}}>
                           {s.grade!==undefined?s.grade:s.ab?"Absent":(s.marks+"/"+s.max)}
                         </td>
-                        <td style={{padding:"7px 0",textAlign:"right",width:64}}>{s.pct!==undefined?<GBadge p={s.pct}/>:null}</td>
+                        <td style={{padding:"7px 0",textAlign:"right",width:96,whiteSpace:"nowrap"}}>{s.pct!==undefined?<GBadge p={s.pct} exact={s.pctx}/>:null}</td>
                       </tr>))}
                   </tbody>
                 </table>
@@ -14387,19 +14393,19 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
       // not only the papers they sat.
       const absent=has&&/^a/i.test(String(v).trim());
       if(absent){max+=mx;hasMarks=true;subjects.push({name:s.name,max:mx,marks:null,pct:null,grade:"—",absent:true});return;}
-      if(has){const m=Number(v);if(!isNaN(m)){obt+=m;max+=mx;hasMarks=true;const sp=mx?Math.round(m/mx*100):0;if(m*100<33*mx)anyFail=true;subjects.push({name:s.name,max:mx,marks:m,pct:sp,grade:cbseGrade(sp)});}}
+      if(has){const m=Number(v);if(!isNaN(m)){obt+=m;max+=mx;hasMarks=true;const sp=mx?Math.round(m/mx*100):0;if(m*100<33*mx)anyFail=true;subjects.push({name:s.name,max:mx,marks:m,pct:sp,pctx:__pctx(m,mx),grade:cbseGrade(sp)});}}
       // no mark entered (blank) → the student does not study this subject → omit it from the marksheet & totals
       });
     const pct=max?Math.round(obt/max*100):0;
     // overall letter grade only when there are NUMERIC subjects — a co-scholastic-only report shows grades per
     // subject but no bogus 0%/F overall.
-    return{subjects,obt,max,pct,grade:cbseGrade(max?pct:null),anyFail,hasMarks};
+    return{subjects,obt:__mk(obt),max,pct,pctx:__pctx(obt,max),grade:cbseGrade(max?pct:null),anyFail,hasMarks};
   };
   const classResults=ex=>{
     const all=rosterOf(ex.cls).map(s=>({student:s,...examResult(ex,s)}));
     // rank only students with NUMERIC marks (max>0) — a grade-only co-scholastic card keeps its row but no rank
-    const marked=all.filter(x=>x.hasMarks).sort((a,b)=>b.pct-a.pct||b.obt-a.obt);
-    let rk=0,prev=null,n=0;marked.forEach(x=>{if(!(x.max>0)){x.rank=null;return;}n++;if(x.pct!==prev){rk=n;prev=x.pct;}x.rank=rk;});
+    const marked=all.filter(x=>x.hasMarks).sort((a,b)=>b.pctx-a.pctx||b.obt-a.obt);
+    let rk=0,prev=null,n=0;marked.forEach(x=>{if(!(x.max>0)){x.rank=null;return;}n++;if(x.pctx!==prev){rk=n;prev=x.pctx;}x.rank=rk;});
     return marked.concat(all.filter(x=>!x.hasMarks).map(x=>({...x,rank:null})));
   };
   // ── Stepping Stone report card (the school's own printed format, modernised 2026-10-05) ──
@@ -14447,12 +14453,11 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
     if(Object.keys(utMax).length)cols.push({key:"__ut",label:top(utNm)||"Unit Test",max:Number(top(utMax))});
     wOrder.forEach(k=>cols.push({key:k,label:wSeen[k].label,max:Number(top(wSeen[k].maxes))}));
     const pct=n?Math.round(sum/n):null;
-    return{cols:cols,rows:rows,senior:senior,sum:sum,n:n,pct:pct,grade:pct==null?"—":cbseGrade(pct),anyIncomplete:anyIncomplete,anyFail:anyFail,anyAbsent:anyAbsent,anyVoid:anyVoid,
+    return{cols:cols,rows:rows,senior:senior,sum:sum,n:n,pct:pct,pctx:n?__pctx(sum,n*100):null,grade:pct==null?"—":cbseGrade(pct),anyIncomplete:anyIncomplete,anyFail:anyFail,anyAbsent:anyAbsent,anyVoid:anyVoid,
       examLabel:senior?"Theory":(String(ex.name||"").trim()||top(exLab)||"Exam"),examMax:Number(top(exMax))||80};
   };
-  // Printed documents round to whole marks (25.5 prints as 26). Only the printing is rounded; what a teacher
-  // entered and what the app stores and averages is untouched.
-  const __rm=v=>(v==null||v===""||isNaN(Number(v)))?v:Math.round(Number(v));
+  // Printed marks carry their decimals (25.5 prints as 25.5; it used to print as 26 while the total kept 25.5).
+  const __rm=__mk;
   const schoolCardHTML=(ex,stu,rank,total,pm,opts)=>{
     opts=opts||{};const tog=Object.assign({rank:true,coscholastic:true,attendance:true,remarks:true},opts.tog||{});
     const adm=String(admOfExam(ex.cls,stu)||"");
@@ -14490,12 +14495,12 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
       const colTot=td.cols.map(c=>{const v=sumOf(row=>row.cells[c.key]?row.cells[c.key].v:null);return `<td>${v==null?'—':v}</td>`;}).join("");
       const exT=sumOf(row=>row.exam.v);
       totRow=`<tr class="tot"><td class="l">Overall${outN?`<span class="mx">${td.n} of ${td.rows.length} subjects</span>`:''}</td>${colTot}<td>${exT==null?'—':exT}</td><td>${__rm(td.sum)} / ${td.n*100}</td><td>${outN?'—':td.grade}</td></tr>`;
-      pctV=td.pct;gradeV=td.grade;sumTxt=`${__rm(td.sum)}<span class="sm"> / ${td.n*100}</span>`;
+      pctV=td.pctx;gradeV=td.grade;sumTxt=`${__rm(td.sum)}<span class="sm"> / ${td.n*100}</span>`;
     }else{
       head='<th class="l">Subject</th><th>Maximum</th><th>Obtained</th><th>Percentage</th><th>Grade</th>';
-      body=r.subjects.filter(s=>!s.graded).map(s=>`<tr><td class="l sub">${esc(__dispSubj(ex.cls,s.name))}</td><td>${s.max}</td><td>${s.marks==null?'AB':__rm(s.marks)}</td><td>${s.pct==null?'—':s.pct+'%'}</td><td class="g">${esc(s.grade)}</td></tr>`).join("");
-      totRow=`<tr class="tot"><td class="l">Overall</td><td>${r.max}</td><td>${__rm(r.obt)}</td><td>${r.hasMarks?r.pct+'%':'—'}</td><td>${r.grade}</td></tr>`;
-      pctV=r.max>0?r.pct:null;gradeV=r.grade;sumTxt=`${__rm(r.obt)}<span class="sm"> / ${r.max}</span>`;
+      body=r.subjects.filter(s=>!s.graded).map(s=>`<tr><td class="l sub">${esc(__dispSubj(ex.cls,s.name))}</td><td>${s.max}</td><td>${s.marks==null?'AB':__rm(s.marks)}</td><td>${s.pct==null?'—':s.pctx+'%'}</td><td class="g">${esc(s.grade)}</td></tr>`).join("");
+      totRow=`<tr class="tot"><td class="l">Overall</td><td>${r.max}</td><td>${__rm(r.obt)}</td><td>${r.hasMarks?r.pctx+'%':'—'}</td><td>${r.grade}</td></tr>`;
+      pctV=r.max>0?r.pctx:null;gradeV=r.grade;sumTxt=`${__rm(r.obt)}<span class="sm"> / ${r.max}</span>`;
     }
     const addl=r.subjects.filter(s=>s.graded);
     const coPairs=CO_TRAITS.map(t=>[t[1],e[t[0]]]).concat(CO_LEGACY.filter(t=>e[t[0]]).map(t=>[t[1],e[t[0]]]));
@@ -14555,11 +14560,11 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
     if(tpl==="nep"){
       schTitle="Scholastic — Competency Based";schHead='<th class="l">Subject</th><th>Marks</th><th>Attainment Level</th>';
       schRows=r.subjects.map(s=>{if(s.graded)return `<tr><td class="l">${esc(s.name)}</td><td>—</td><td>${esc(s.grade)}</td></tr>`;const lv=nepLv(s.pct||0);return `<tr><td class="l">${esc(s.name)}</td><td>${s.marks==null?'AB':s.marks}/${s.max}</td><td><b style="color:${lv[1]}">${lv[0]}</b></td></tr>`;}).join("");
-      totRow=`<tr style="font-weight:700;background:#f4f6fb"><td class="l">Overall</td><td>${r.obt}/${r.max}</td><td>${r.hasMarks?r.pct+'%':'—'}</td></tr>`;
+      totRow=`<tr style="font-weight:700;background:#f4f6fb"><td class="l">Overall</td><td>${r.obt}/${r.max}</td><td>${r.hasMarks?r.pctx+'%':'—'}</td></tr>`;
     }else if(tpl==="icse"){
       schTitle="Scholastic Areas";schHead='<th class="l">Subject</th><th>Max</th><th>Obtained</th><th>%</th>';
-      schRows=r.subjects.map(s=>s.graded?`<tr><td class="l">${esc(s.name)}</td><td>—</td><td>—</td><td>${esc(s.grade)}</td></tr>`:`<tr><td class="l">${esc(s.name)}</td><td>${s.max}</td><td>${s.marks==null?'AB':s.marks}</td><td>${s.pct==null?'—':s.pct+'%'}</td></tr>`).join("");
-      totRow=`<tr style="font-weight:700;background:#f4f6fb"><td class="l">Total</td><td>${r.max}</td><td>${r.obt}</td><td>${r.hasMarks?r.pct+'%':'—'}</td></tr>`;
+      schRows=r.subjects.map(s=>s.graded?`<tr><td class="l">${esc(s.name)}</td><td>—</td><td>—</td><td>${esc(s.grade)}</td></tr>`:`<tr><td class="l">${esc(s.name)}</td><td>${s.max}</td><td>${s.marks==null?'AB':s.marks}</td><td>${s.pct==null?'—':s.pctx+'%'}</td></tr>`).join("");
+      totRow=`<tr style="font-weight:700;background:#f4f6fb"><td class="l">Total</td><td>${r.max}</td><td>${r.obt}</td><td>${r.hasMarks?r.pctx+'%':'—'}</td></tr>`;
     }else{
       schTitle="Part 1 — Scholastic Areas";schHead='<th class="l">Subject</th><th>Max</th><th>Obtained</th><th>Grade</th>';
       schRows=r.subjects.map(s=>s.graded?`<tr><td class="l">${esc(s.name)}</td><td>—</td><td>—</td><td>${esc(s.grade)}</td></tr>`:`<tr><td class="l">${esc(s.name)}</td><td>${s.max}</td><td>${s.marks==null?'AB':s.marks}</td><td>${esc(s.grade)}</td></tr>`).join("");
@@ -14568,7 +14573,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
     // When this exam carries saved term-result internals (ex.weighted), the OFFICIAL card shows the weighted /100
     // composite WITH the Unit Test / Internal / Exam breakdown (the format the director approved, minus the PREVIEW
     // banner). Ordinary exams (no weighted data) keep the raw-marks table above.
-    let resPct=r.max>0?r.pct:null, resGrade=r.grade, resResult=result, termMode=false;
+    let resPct=r.max>0?r.pctx:null, resGrade=r.grade, resResult=result, termMode=false;
     if(ex.weighted&&Object.keys(ex.weighted).length>0){
       const tt=termScholasticTable(ex,stu,_adm);
       if(tt.n>0){
@@ -14576,8 +14581,8 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
         schTitle="Part 1 — Scholastic Areas (Weighted to 100)"; schHead=TERM_TABLE_HEAD;
         const gradedRows=r.subjects.filter(s=>s.graded).map(s=>`<tr><td class="l">${esc(s.name)}</td><td>—</td><td>—</td><td>—</td><td><b>${esc(s.grade)}</b></td></tr>`).join("");
         schRows=tt.rowsHtml+gradedRows;
-        totRow=`<tr style="font-weight:700;background:#f4f6fb"><td class="l">Overall</td><td>—</td><td>—</td><td>${tt.overallPct==null?'—':tt.overallPct+'%'}</td><td>${tt.overallGrade}</td></tr>`;
-        resPct=tt.overallPct; resGrade=tt.overallGrade;
+        totRow=`<tr style="font-weight:700;background:#f4f6fb"><td class="l">Overall</td><td>—</td><td>—</td><td>${tt.overallPct==null?'—':tt.overallPctx+'%'}</td><td>${tt.overallGrade}</td></tr>`;
+        resPct=tt.overallPctx; resGrade=tt.overallGrade;
         resResult=e.result||(tt.overallPct!=null?((!tt.anyFail&&tt.overallPct>=33)?"PROMOTED":"NEEDS IMPROVEMENT"):"—");
       }
     }
@@ -14652,7 +14657,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
       rows.push(`<tr><td class="l">${esc(s.name)}</td><td>${bits.join(' &nbsp;·&nbsp; ')}</td><td>${examCell}</td><td><b>${_tot}</b></td><td>${c.total==null?'—':`<b style="color:#0d1b2a">${cbseGrade(c.total)}</b>`}</td></tr>`);
     });
     const overallPct=nDone?Math.round(sumTot/nDone):null; // avg of per-subject /100 composites
-    return { rowsHtml:rows.join(""), overallPct, overallGrade:overallPct==null?'—':cbseGrade(overallPct), anyIncomplete, anyFail, n:rows.length };
+    return { rowsHtml:rows.join(""), overallPct, overallPctx:nDone?__pctx(sumTot,nDone*100):null, overallGrade:overallPct==null?'—':cbseGrade(overallPct), anyIncomplete, anyFail, n:rows.length };
   };
   const TERM_TABLE_HEAD='<th class="l">Subject</th><th>Internal (Unit Test / components)</th><th>Exam</th><th>Total<br/>/100</th><th>Grade</th>';
   const TERM_LEGEND='Each subject totals 100 per the CBSE scheme — the written exam is scaled to its weight and the internal components (Unit Test where applicable, Notebook/Enrichment/Internal/Practical) are added. Grades: A1 (91-100) · A2 (81-90) · B1 (71-80) · B2 (61-70) · C1 (51-60) · C2 (41-50) · D (33-40) · E (below 33).';
@@ -14669,7 +14674,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
   // Term-mode cards display the weighted /100 composite, so their printed rank must be computed from it too —
   // re-rank the printed cohort by termScholasticTable overallPct (fallback: raw pct when no weighted rows).
   const __wRank=(ex,cr)=>{if(!(ex&&ex.weighted&&Object.keys(ex.weighted).length>0))return cr;
-    const wp={};cr.forEach(x=>{if(!x.hasMarks)return;const t=termScholasticTable(ex,x.student,String(admOfExam(ex.cls,x.student)||""));wp[x.student]=(t.n>0&&t.overallPct!=null)?t.overallPct:x.pct;});
+    const wp={};cr.forEach(x=>{if(!x.hasMarks)return;const t=termScholasticTable(ex,x.student,String(admOfExam(ex.cls,x.student)||""));wp[x.student]=(t.n>0&&t.overallPct!=null)?t.overallPctx:x.pctx;});
     const m=cr.filter(x=>x.hasMarks).sort((a,b)=>wp[b.student]-wp[a.student]||b.obt-a.obt);
     let rk=0,prev=null,n=0;const ranked=m.map(x=>{n++;if(wp[x.student]!==prev){rk=n;prev=wp[x.student];}return{...x,rank:rk};});
     return ranked.concat(cr.filter(x=>!x.hasMarks));};
@@ -14683,7 +14688,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
       const e=__rowValFor(ex.extra,admOfExam(ex.cls,x.student),x.student)||{};
       const result=e.result||(x.max>0?((!x.anyFail&&x.obt/x.max*100>=33)?"PROMOTED":"NEEDS IMPROVEMENT"):"—");
       const byName={};x.subjects.forEach(s=>{byName[s.name]=s.graded?(s.grade||""):(s.marks==null?"AB":s.marks);}); // graded co-scholastic subjects carry a letter grade, not a mark — don't print them as "AB"
-      return [x.rank||"",x.student,...subjNames.map(n=>byName[n]!==undefined?byName[n]:""),x.hasMarks?x.obt:"",x.max,x.hasMarks?x.pct+"%":"",x.grade||"",result];
+      return [x.rank||"",x.student,...subjNames.map(n=>byName[n]!==undefined?byName[n]:""),x.hasMarks?x.obt:"",x.max,x.hasMarks?x.pctx+"%":"",x.grade||"",result];
     });
     const csv=[head,...rows].map(r=>r.map(c=>{c=String(c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;}).join(",")).join("\n");
     const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});const a=document.createElement("a");
@@ -14697,7 +14702,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
     const secMap=sectionsOf(ex.cls); // student name → normalized section (streams collapse to A/B/C/D)
     if(msec)cr=cr.filter(x=>(secMap[x.student]||"")===msec);
     // rank WITHIN the printed cohort (a section marksheet ranks that section, not the whole class)
-    let _rk=0,_pv=null,_n=0;cr=cr.map(x=>{if(!x.hasMarks)return{...x,rank:null};_n++;if(x.pct!==_pv){_rk=_n;_pv=x.pct;}return{...x,rank:_rk};})
+    let _rk=0,_pv=null,_n=0;cr=cr.map(x=>{if(!x.hasMarks)return{...x,rank:null};_n++;if(x.pctx!==_pv){_rk=_n;_pv=x.pctx;}return{...x,rank:_rk};})
     const done=cr.filter(x=>x.hasMarks);
     if(!done.length){if(window.__toast)window.__toast("No marks entered"+(msec?" for Section "+msec:"")+" yet.","err");return;}
     // columns = subjects with marks IN THIS COHORT only — a Class 12-B (Commerce) sheet no longer
@@ -14707,13 +14712,14 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
     // "with internal marks": every subject shows its internal (viva/practical, or the 6-8 components) beside the
     // theory mark and its weighted /100, and the total, percentage, grade and rank all follow that weighted view.
     const TD={};if(withInt)cr.forEach(x=>{TD[x.student]=termRowsData(ex,x.student,String(admOfExam(ex.cls,x.student)||""));});
-    const wOf=x=>{const t=TD[x.student];return (withInt&&t&&t.n>0&&t.pct!=null)?t.pct:(x.max>0?x.pct:null);};
+    const wOf=x=>{const t=TD[x.student];return (withInt&&t&&t.n>0&&t.pct!=null)?t.pctx:(x.max>0?x.pctx:null);};      // exact: printed, ranked and averaged
+    const wWhole=x=>{const t=TD[x.student];return (withInt&&t&&t.n>0&&t.pct!=null)?t.pct:(x.max>0?x.pct:null);};  // whole number: grade and pass
     if(withInt){const _s=cr.slice().sort((a,b)=>((wOf(b)==null?-1:wOf(b))-(wOf(a)==null?-1:wOf(a))));let _k=0,_p=null,_m=0;
       cr=_s.map(x=>{const v=wOf(x);if(v==null)return{...x,rank:null};_m++;if(v!==_p){_k=_m;_p=v;}return{...x,rank:_k};});}
     const az=order==="az";if(az)cr=__marksheetAZ(cr,x=>admOfExam(ex.cls,x.student)); // after ranking, so ranks are the same in both orders
     const doneNum=done.filter(x=>x.max>0); // numeric-marks cohort — grade-only cards excluded from pass/avg
-    const passCount=doneNum.filter(x=>withInt?((wOf(x)||0)>=33&&!(TD[x.student]&&TD[x.student].anyFail)):(!x.anyFail&&x.pct>=33)).length;
-    const avg=doneNum.length?Math.round(doneNum.reduce((a,x)=>a+(withInt?(wOf(x)||0):x.pct),0)/doneNum.length):0;
+    const passCount=doneNum.filter(x=>withInt?((wWhole(x)||0)>=33&&!(TD[x.student]&&TD[x.student].anyFail)):(!x.anyFail&&x.pct>=33)).length;
+    const avg=doneNum.length?__mk(doneNum.reduce((a,x)=>a+(withInt?(wOf(x)||0):x.pctx),0)/doneNum.length):0;
     const rows=cr.map((x,i)=>{
       // graded (co-scholastic) subjects carry marks:null + a letter grade — print the grade, never "AB" (absent).
       const byName={};x.subjects.forEach(s=>{byName[s.name]=s.graded?{g:String(s.grade||"")}:(s.marks==null?"AB":s.marks);});
@@ -14728,11 +14734,11 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
         const ints=t.cols.map(c=>row.cells[c.key]).filter(Boolean).map(d=>d.v==null?"—":__rm(d.v)).join(" + ");
         return `<span class="sp">${ints||"—"} + ${row.exam.v==null?"—":__rm(row.exam.v)}</span><br><b>${row.nores?'<span class="ab">AB</span>':(row.total==null?"—":__rm(row.total))}</b>`;
       };
-      const wp=withInt?wOf(x):null, wt=withInt&&t&&t.n>0;
+      const wp=withInt?wOf(x):null, ww=withInt?wWhole(x):null, wt=withInt&&t&&t.n>0;
       const totCell=wt?(__rm(t.sum)+"/"+(t.n*100)):(hasNum?__rm(x.obt)+"/"+x.max:"—");
-      const pctCell=withInt?(wp==null?"—":wp+"%"):(hasNum?x.pct+"%":"—");
-      const grCell=withInt?(wp==null?"—":cbseGrade(wp)):(hasNum?x.grade:"—");
-      const resCell=withInt?(wp==null?"—":((wp>=33&&!(t&&t.anyFail))?"PASS":'<span class="ab">N.IMP</span>')):(hasNum?(pass?"PASS":'<span class="ab">N.IMP</span>'):"—");
+      const pctCell=withInt?(wp==null?"—":wp+"%"):(hasNum?x.pctx+"%":"—");
+      const grCell=withInt?(wp==null?"—":cbseGrade(ww)):(hasNum?x.grade:"—");
+      const resCell=withInt?(wp==null?"—":((ww>=33&&!(t&&t.anyFail))?"PASS":'<span class="ab">N.IMP</span>')):(hasNum?(pass?"PASS":'<span class="ab">N.IMP</span>'):"—");
       return `<tr${x.hasMarks?"":' class="dim"'}><td>${i+1}</td><td>${esc(admOfExam(ex.cls,x.student)||"")}</td><td class="l">${esc(x.student)}</td>${subjNames.map(n=>`<td>${cell(n)}</td>`).join("")}<td class="b">${totCell}</td><td class="b">${pctCell}</td><td>${grCell}</td><td class="b">${x.rank||"—"}</td><td>${resCell}</td></tr>`;
     }).join("");
     const inner=`<div class="ms">
@@ -14877,12 +14883,12 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
     if(msSec){const _sm=sectionsOf(exam.cls);r=r.filter(x=>(_sm[x.student]||"")===msSec);}
     let anyW=false;
     r=r.map(x=>{const t=termRowsData(exam,x.student,String(admOfExam(exam.cls,x.student)||""));
-      if(t&&t.n){anyW=true;return Object.assign({},x,{pct:t.pct,obt:Math.round(t.sum),max:t.n*100,anyFail:t.anyFail,td:t});}
+      if(t&&t.n){anyW=true;return Object.assign({},x,{pct:t.pct,pctx:t.pctx,obt:Math.round(t.sum),max:t.n*100,anyFail:t.anyFail,td:t});}
       return Object.assign({},x,{td:t});});
     // Rank on the figures actually shown, within whatever cohort is on screen (a section, or the whole class).
     const rk={};let k=0,pv=null,n=0;
-    r.filter(x=>x.hasMarks&&x.max>0).slice().sort((a,b)=>b.pct-a.pct||b.obt-a.obt)
-      .forEach(x=>{n++;if(x.pct!==pv){k=n;pv=x.pct;}rk[x.student]=k;});
+    r.filter(x=>x.hasMarks&&x.max>0).slice().sort((a,b)=>b.pctx-a.pctx||b.obt-a.obt)
+      .forEach(x=>{n++;if(x.pctx!==pv){k=n;pv=x.pctx;}rk[x.student]=k;});
     r=r.map(x=>Object.assign({},x,{rank:rk[x.student]||null,weighted:anyW}));
     return r;
   })();
@@ -14891,7 +14897,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
   const passCount=assessed.filter(x=>!x.anyFail&&x.pct>=33).length;
   // Worst-first intervention data for the Reports tab: who's failing, which subjects are weak, and the
   // parent phone — so report-card time becomes triage time. Phone from the roster (teacher-readable) + directory.
-  const fails=marked.filter(x=>x.max>0&&(x.anyFail||x.pct<33)).sort((a,b)=>a.pct-b.pct);
+  const fails=marked.filter(x=>x.max>0&&(x.anyFail||x.pct<33)).sort((a,b)=>a.pctx-b.pctx);
   // Which pupils' printed totals moved when components became whole marks. Worked out from their own data in
   // the browser: the old total kept each component's half, the new one adds the whole marks the card shows.
   const roundingChanges=(()=>{
@@ -14928,11 +14934,11 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
   };
   // Subject averages follow the same weighted totals the card prints, not the raw paper marks.
   const subjAvg=(()=>{const m={};marked.forEach(x=>{
-    if(x.td&&x.td.n){x.td.rows.forEach(rw=>{if(rw.total==null)return;const o=m[rw.name]=m[rw.name]||{sum:0,n:0,low:0};o.sum+=rw.total;o.n++;if(rw.total<33)o.low++;});return;}
-    (x.subjects||[]).forEach(s=>{if(s.marks!=null){const o=m[s.name]=m[s.name]||{sum:0,n:0,low:0};o.sum+=s.pct;o.n++;if(s.pct<33)o.low++;}});});return Object.keys(m).map(name=>({name,avg:Math.round(m[name].sum/m[name].n),low:m[name].low,n:m[name].n})).sort((a,b)=>a.avg-b.avg);})();
+    if(x.td&&x.td.n){x.td.rows.forEach(rw=>{if(rw.total==null)return;const o=m[rw.name]=m[rw.name]||{sum:0,n:0,low:0};o.sum+=rw.total;o.sumx=(o.sumx||0)+rw.total;o.n++;if(rw.total<33)o.low++;});return;}
+    (x.subjects||[]).forEach(s=>{if(s.marks!=null){const o=m[s.name]=m[s.name]||{sum:0,n:0,low:0};o.sum+=s.pct;o.sumx=(o.sumx||0)+s.pctx;o.n++;if(s.pct<33)o.low++;}});});return Object.keys(m).map(name=>({name,avg:Math.round(m[name].sum/m[name].n),avgx:__mk(m[name].sumx/m[name].n),low:m[name].low,n:m[name].n})).sort((a,b)=>a.avgx-b.avgx);})();
   const _exPhoneByAdm=(()=>{const m={};Object.values((academicRosterDB&&academicRosterDB.data)||{}).forEach(d=>{((d&&d.students)||[]).forEach(s=>{if(s&&s.admNo&&s.contact)m[String(s.admNo)]=String(s.contact);});});Object.values((dirDB&&dirDB.data)||{}).forEach(d=>{((d&&d.students)||[]).forEach(s=>{if(s&&s.admNo){const p=_attPhone(s);if(p)m[String(s.admNo)]=p;}});});return m;})();
   const _exPhone=(stu)=>{const a=admOfExam(exam?exam.cls:"",stu);return a?(_exPhoneByAdm[String(a)]||""):"";};
-  const _examMsg=(stu,r)=>"Dear Parent, Greetings from "+SCHOOL_NAME+". In the "+(exam?exam.name:"recent exam")+", "+stu+" scored "+(r?r.pct:0)+"% ("+(r?r.obt:0)+"/"+(r?r.max:0)+")"+((r&&(r.anyFail||r.pct<33))?", below the pass mark in some subjects":"")+". Kindly meet the class teacher to discuss. Thank you.";
+  const _examMsg=(stu,r)=>"Dear Parent, Greetings from "+SCHOOL_NAME+". In the "+(exam?exam.name:"recent exam")+", "+stu+" scored "+(r?r.pctx:0)+"% ("+(r?r.obt:0)+"/"+(r?r.max:0)+")"+((r&&(r.anyFail||r.pct<33))?", below the pass mark in some subjects":"")+". Kindly meet the class teacher to discuss. Thank you.";
   const _exAtt=(stu)=>{try{return attFor(stu,exam?exam.cls:"");}catch(e){return{pct:null};}};
   // Enter-Marks grid roster is now SECTION-WISE (was the whole class). Director/office can pick "All"; a
   // teacher is locked to their assigned section(s).
@@ -15226,17 +15232,17 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
         const cls=progCls;
         const clsExams=exams.filter(e=>e.cls===cls).slice().sort((a,b)=>String(a.date||a.createdAt||"").localeCompare(String(b.date||b.createdAt||"")));
         const rows=rosterObjsOf(cls).map(stu=>{
-          const per=clsExams.map(ex=>{const r=examResult(ex,stu.name);return r.max>0?r.pct:null;});
-          const vals=per.filter(p=>p!=null);
-          const avg=vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length):null;
-          return {name:stu.name,admNo:stu.admNo,section:stu.section,per,avg,grade:cbseGrade(avg),given:vals.length};
-        }).filter(r=>r.given>0).sort((a,b)=>(b.avg||0)-(a.avg||0));
+          const per=clsExams.map(ex=>{const r=examResult(ex,stu.name);return r.max>0?r:null;}),perW=per.map(r=>r?r.pct:null).filter(p=>p!=null);
+          const avg=perW.length?Math.round(perW.reduce((a,b)=>a+b,0)/perW.length):null; // whole number: grade and pass, as always
+          const avgx=perW.length?__mk(per.filter(Boolean).reduce((a,r)=>a+r.pctx,0)/perW.length):null; // exact: shown and ranked
+          return {name:stu.name,admNo:stu.admNo,section:stu.section,per:per.map(r=>r?r.pctx:null),avg,avgx,grade:cbseGrade(avg),given:perW.length};
+        }).filter(r=>r.given>0).sort((a,b)=>(b.avgx||0)-(a.avgx||0));
         rows.forEach((r,i)=>{r.rank=i+1;});
-        const examAvgs=clsExams.map(ex=>{const m=classResults(ex).filter(x=>x.hasMarks);return m.length?Math.round(m.reduce((s,x)=>s+x.pct,0)/m.length):null;});
+        const examAvgs=clsExams.map(ex=>{const m=classResults(ex).filter(x=>x.hasMarks);return m.length?__mk(m.reduce((s,x)=>s+x.pctx,0)/m.length):null;});
         const validAvgs=examAvgs.filter(a=>a!=null);
         const dist={};["A1","A2","B1","B2","C1","C2","D","E"].forEach(g=>dist[g]=0);rows.forEach(r=>{if(dist[r.grade]!=null)dist[r.grade]++;});
         const passN=rows.filter(r=>r.avg>=33).length;
-        const clsAvg=rows.length?Math.round(rows.reduce((s,r)=>s+(r.avg||0),0)/rows.length):null;
+        const clsAvg=rows.length?__mk(rows.reduce((s,r)=>s+(r.avgx||0),0)/rows.length):null;
         return <div>
           <div style={{display:"flex",gap:12,flexWrap:"wrap",alignItems:"center",marginBottom:16}}>
             <Sel value={progCls} onChange={setProgCls} options={examClasses}/>
@@ -15268,7 +15274,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
                   <td style={{...td,paddingLeft:16,color:"var(--c-94)",fontFamily:"var(--ss-font)"}}>{r.rank}</td>
                   <td style={{...td,fontWeight:600,color:"var(--ap-ink)"}}>{r.name}{r.section?<span style={{color:"var(--c-94)",fontWeight:400}}> · {r.section}</span>:""}</td>
                   {r.per.map((p,i)=><td key={i} style={{...td,textAlign:"center",fontWeight:600,color:bandCol(p),fontFamily:"var(--ss-font)"}}>{p==null?"—":p+"%"}</td>)}
-                  <td style={{...td,textAlign:"center",fontWeight:800,color:bandCol(r.avg),fontFamily:"var(--ss-font)"}}>{r.avg==null?"—":r.avg+"%"}</td>
+                  <td style={{...td,textAlign:"center",fontWeight:800,color:bandCol(r.avg),fontFamily:"var(--ss-font)"}}>{r.avgx==null?"—":r.avgx+"%"}</td>
                   <td style={{...td,textAlign:"center"}}><span style={{fontSize:11.5,fontWeight:700,padding:"2px 8px",borderRadius:8,background:r.grade[0]==="A"?"var(--bg-grn)":r.grade==="D"||r.grade==="E"?"var(--bg-red)":"var(--bg-amb)",color:r.grade[0]==="A"?"var(--tx-grn2)":r.grade==="D"||r.grade==="E"?"var(--tx-red)":"var(--tx-org)"}}>{r.grade}</span></td>
                 </tr>))}</tbody>
               </table></div>
@@ -15366,9 +15372,9 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
           <div style={{display:"grid",gap:14,gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",marginBottom:16}}>
             <StatCard label="Students Assessed" val={marked.length} icon="people" color="var(--ap-accent)" sub={"of "+cr.length+(msSec?" in Section "+msSec:" enrolled")}/>
             <StatCard label="Pass Rate" val={(assessed.length?Math.round(passCount/assessed.length*100):0)+"%"} icon="check" color="#1f9d55" sub={passCount+" promoted"}/>
-            <StatCard label="Class Average" val={(assessed.length?Math.round(assessed.reduce((a,x)=>a+x.pct,0)/assessed.length):0)+"%"} icon="chart" color="#7c3aed" sub="across assessed"/>
-            <StatCard label="Highest" val={(assessed.length?Math.max.apply(null,assessed.map(x=>x.pct)):0)+"%"} icon="award" color="var(--tt-gold)" sub={([...assessed].sort((a,b)=>b.pct-a.pct)[0]||{}).student||""}/>
-            <StatCard label="Lowest" val={(assessed.length?Math.min.apply(null,assessed.map(x=>x.pct)):0)+"%"} icon="chart" color="var(--tx-org)" sub="lowest assessed"/>
+            <StatCard label="Class Average" val={(assessed.length?__mk(assessed.reduce((a,x)=>a+x.pctx,0)/assessed.length):0)+"%"} icon="chart" color="#7c3aed" sub="across assessed"/>
+            <StatCard label="Highest" val={(assessed.length?Math.max.apply(null,assessed.map(x=>x.pctx)):0)+"%"} icon="award" color="var(--tt-gold)" sub={([...assessed].sort((a,b)=>b.pctx-a.pctx)[0]||{}).student||""}/>
+            <StatCard label="Lowest" val={(assessed.length?Math.min.apply(null,assessed.map(x=>x.pctx)):0)+"%"} icon="chart" color="var(--tx-org)" sub="lowest assessed"/>
             <StatCard label="Not assessed" val={Math.max(0,cr.length-marked.length)} icon="edit" color={cr.length>marked.length?"var(--tx-org)":"var(--tx-grn2)"} sub={cr.length>marked.length?"finish marks before printing":"every student has a result"}/>
             <StatCard label="Needs attention" val={fails.length} icon="warn" color={fails.length?"#d2342a":"#1f9d55"} sub={fails.length?"failed one or more papers":"everyone passed"}/>
           </div>
@@ -15440,21 +15446,21 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
             {subjAvg.length>0&&<InsPanel title="Subject performance" sub="class average — weakest subject first" pad={0}>
               <div style={{padding:"12px 16px 14px",display:"flex",flexDirection:"column",gap:10}}>
                 {subjAvg.map(s=>{const col=s.avg>=70?"var(--tx-grn2)":s.avg>=50?"var(--tx-org)":"#d2342a";return(
-                  <div key={s.name} style={{display:"grid",gridTemplateColumns:"130px 1fr 92px",alignItems:"center",gap:10}}>
+                  <div key={s.name} style={{display:"grid",gridTemplateColumns:"minmax(0,130px) 1fr 112px",alignItems:"center",gap:10}}>
                     <span style={{fontSize:12.5,fontWeight:600,color:"var(--ap-ink)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{s.name}</span>
                     <span style={{height:7,borderRadius:99,background:"var(--c-f0)",overflow:"hidden",display:"block"}}><span style={{display:"block",width:Math.max(2,s.avg)+"%",height:"100%",background:col}}/></span>
-                    <span style={{textAlign:"right",fontSize:13,fontWeight:700,color:col,fontFamily:"var(--ss-font)"}}>{s.avg}%{s.low?<span style={{fontSize:11.5,color:"var(--tx-red)",fontWeight:600}}> · {s.low} fail</span>:null}</span>
+                    <span style={{textAlign:"right",fontSize:13,fontWeight:700,color:col,fontFamily:"var(--ss-font)",whiteSpace:"nowrap"}}>{s.avgx}%{s.low?<span style={{fontSize:11.5,color:"var(--tx-red)",fontWeight:600}}> · {s.low} fail</span>:null}</span>
                   </div>);})}
-                {subjAvg[0]&&subjAvg[0].avg<55&&<div style={{fontSize:11.5,color:"#9a2820",background:"var(--bg-red)",borderRadius:6,padding:"9px 11px",marginTop:4}}><b>{subjAvg[0].name} at {subjAvg[0].avg}%</b> is the weakest — flag for remedial.</div>}
+                {subjAvg[0]&&subjAvg[0].avg<55&&<div style={{fontSize:11.5,color:"#9a2820",background:"var(--bg-red)",borderRadius:6,padding:"9px 11px",marginTop:4}}><b>{subjAvg[0].name} at {subjAvg[0].avgx}%</b> is the weakest — flag for remedial.</div>}
               </div>
             </InsPanel>}
             <InsPanel title="Class toppers" sub="top 5 by percentage" pad={0}>
               <div style={{padding:"6px 16px 12px"}}>
-                {[...marked].sort((a,b)=>b.pct-a.pct).slice(0,5).map((x,i)=>(
+                {[...marked].sort((a,b)=>b.pctx-a.pctx).slice(0,5).map((x,i)=>(
                   <div key={x.student+"#"+i} style={{display:"flex",alignItems:"center",gap:11,padding:"8px 0",borderTop:i?"1px solid var(--c-f0)":"none"}}>
                     <span style={{width:24,height:24,borderRadius:6,display:"grid",placeItems:"center",fontSize:12,fontWeight:800,fontFamily:"var(--ss-font)",background:i===0?"var(--bg-amb)":"var(--c-f0)",color:i===0?"#b8860b":"var(--c-64)",flexShrink:0}}>{i+1}</span>
                     <span style={{flex:1,minWidth:0,fontSize:13,fontWeight:600,color:"var(--ap-ink)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{x.student}</span>
-                    <span style={{fontSize:13,fontWeight:800,color:"var(--tx-grn2)",fontFamily:"var(--ss-font)",flexShrink:0}}>{x.pct}%</span>
+                    <span style={{fontSize:13,fontWeight:800,color:"var(--tx-grn2)",fontFamily:"var(--ss-font)",flexShrink:0}}>{x.pctx}%</span>
                   </div>
                 ))}
               </div>
@@ -15466,7 +15472,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
                 <div key={x.student+"#"+i} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"9px 12px",background:"var(--bg-red)",border:"1px solid var(--bd-red)",borderRadius:6,flexWrap:"wrap"}}>
                   <div style={{minWidth:0,flex:"1 1 210px"}}>
                     <span style={{fontSize:13,fontWeight:700,color:"var(--ap-ink)"}}>{x.student}</span>
-                    <span style={{marginLeft:8,fontSize:12.5,color:"var(--tx-red)",fontWeight:700,fontFamily:"var(--ss-font)"}}>{x.pct}%</span>
+                    <span style={{marginLeft:8,fontSize:12.5,color:"var(--tx-red)",fontWeight:700,fontFamily:"var(--ss-font)"}}>{x.pctx}%</span>
                     <span style={{marginLeft:8,fontSize:11.5,color:"var(--c-64)"}}>{x.obt}/{x.max} · {x.grade}{att.pct!=null?" · att ":""}{att.pct!=null?<b style={{color:att.pct<75?"#d2342a":"var(--c-64)"}}>{att.pct}%</b>:""}</span>
                   </div>
                   <div style={{display:"flex",gap:7,flexWrap:"wrap",alignItems:"center",flex:"none"}}>
@@ -15482,7 +15488,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
               <tbody>{cr.map((x,i)=>{const hasNum=x.hasMarks&&x.max>0;const pass=hasNum&&!x.anyFail&&x.pct>=33;const band=!hasNum?"var(--c-ec)":(pass?"var(--tx-grn2)":(x.anyFail||x.pct<33)?"#d2342a":"var(--tx-org)");const att=_exAtt(x.student);return(
                 <tr key={x.student}><td style={{...td,paddingLeft:15,fontWeight:700,color:"var(--ap-ink)",borderLeft:"3px solid "+band}}>{x.rank||"—"}</td><td style={{...td,fontWeight:600,color:"var(--ap-ink)"}}>{x.student}</td>
                 <td style={{...td,textAlign:"center",color:"var(--c-64)",fontFamily:"var(--ss-font)"}}>{hasNum?x.obt+"/"+x.max:"—"}</td>
-                <td style={{...td,textAlign:"center",fontWeight:700,fontFamily:"var(--ss-font)",color:hasNum?(x.pct>=33?"var(--ap-ink)":"var(--tx-red)"):"var(--c-94)"}}>{hasNum?x.pct+"%":"—"}</td>
+                <td style={{...td,textAlign:"center",fontWeight:700,fontFamily:"var(--ss-font)",color:hasNum?(x.pct>=33?"var(--ap-ink)":"var(--tx-red)"):"var(--c-94)"}}>{hasNum?x.pctx+"%":"—"}</td>
                 <td style={{...td,textAlign:"center"}}>{hasNum?<span style={{color:cbseGColor(x.grade),fontWeight:700}}>{x.grade}</span>:"—"}</td>
                 <td style={{...td,textAlign:"center"}}>{hasNum?<span style={{background:pass?"var(--bg-grn)":"var(--bg-red)",color:pass?"var(--tx-grn)":"var(--tx-red)",padding:"2px 9px",borderRadius:8,fontSize:11,fontWeight:700}}>{pass?"Pass":"Needs Imp."}</span>:<span style={{color:"var(--c-94)",fontSize:11.5}}>{x.hasMarks?"Grades only":"No marks"}</span>}</td>
                 <td style={{...td,textAlign:"center",fontFamily:"var(--ss-font)",color:att.pct==null?"var(--c-94)":(att.pct<75?"var(--tx-red)":"var(--c-64)")}}>{att.pct==null?"—":att.pct+"%"}</td>
@@ -17272,7 +17278,7 @@ function DirectoryProfile({stu, testsDB, examsDB, studentsDB, attendanceDB, wron
                   {examPerf.map(function(e){return(<div key={e.id} style={{padding:"12px 18px",borderTop:"1px solid var(--c-f0)"}}>
                     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
                       <div style={{minWidth:0}}><div style={{fontSize:13,fontWeight:700,color:"var(--ap-ink)"}}>{e.exam}{e.term?<span style={{fontWeight:500,color:"var(--ap-muted)"}}> · {e.term}</span>:null}</div><div style={{fontSize:11.5,color:"var(--ap-faint)",marginTop:2}}>{e.date||""}{e.max>0?" · "+e.obt+"/"+e.max:" · grades only"}{e.max>0&&e.anyFail?<span style={{color:"var(--tx-red)",fontWeight:700}}> · needs improvement</span>:null}</div></div>
-                      {e.max>0&&<div style={{display:"flex",gap:10,alignItems:"center"}}><span style={{fontSize:16,fontWeight:800,color:gcolor(e.pct),fontFamily:"var(--ss-font)"}}>{e.pct}%</span><GBadge p={e.pct}/></div>}
+                      {e.max>0&&<div style={{display:"flex",gap:10,alignItems:"center"}}><span style={{fontSize:16,fontWeight:800,color:gcolor(e.pct),fontFamily:"var(--ss-font)"}}>{e.pctx}%</span><GBadge p={e.pct} exact={e.pctx}/></div>}
                     </div>
                     {e.max>0&&<div style={{marginTop:8}}><Bar p={e.pct}/></div>}
                     <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:9}}>{e.subjects.map(function(su,i){return(<span key={i} style={{fontSize:11,fontWeight:600,borderRadius:6,padding:"3px 9px",background:su.absent?"var(--bg-red)":(su.graded?"var(--bg-pur)":"var(--c-f5)"),color:su.absent?"var(--tx-red)":(su.graded?"var(--tx-pur)":"var(--ap-ink2)")}}>{su.name}: {su.graded?su.grade:(su.absent?"AB":su.mark+"/"+su.max)}</span>);})}</div>
@@ -26976,7 +26982,7 @@ function StudentMyReport({user,testsDB,examsDB,studentsDB,attendanceDB,wrongDB,o
     return{subj,sc,avg,trend:trendOf(sc.map(x=>x.p)),weak:[...new Set(sc.filter(x=>x.p<50).flatMap(x=>x.topics))]};
   }),[cls,student,canonicalStudentTests,subjects]);
   const withMarks=sd.filter(s=>s.sc.length>0);
-  const officialExams=useMemo(()=>Object.values(releasedExamData||{}).filter(ex=>ex&&ex.published===true&&ex.active!==false&&String(__clsNum(ex.cls))===String(__clsNum(cls))&&Array.isArray(ex.subjects)).map(ex=>{let obt=0,max=0,any=false;const subs=[];(ex.subjects||[]).forEach(s=>{const v=__examMarkOf(ex,s.name,adm,student);if(v===undefined||v===""||/^n\/?a$/i.test(String(v).trim()))return;any=true;if(s.graded){subs.push({name:s.name,grade:String(v)});return;}const mx=Number(s.max)||100,ab=/^a/i.test(String(v).trim());if(ab){max+=mx;subs.push({name:s.name,marks:null,max:mx,ab:true});return;}const m=Number(v);if(isNaN(m))return;obt+=m;max+=mx;subs.push({name:s.name,marks:m,max:mx,pct:mx?Math.round(m/mx*100):0});});return any?{id:ex.id||ex.name,name:ex.name||"Examination",date:ex.date||"",subs,obt,max,pct:max?Math.round(obt/max*100):null}:null;}).filter(Boolean).sort((a,b)=>String(b.date).localeCompare(String(a.date))),[releasedExamData,cls,adm,student]);
+  const officialExams=useMemo(()=>Object.values(releasedExamData||{}).filter(ex=>ex&&ex.published===true&&ex.active!==false&&String(__clsNum(ex.cls))===String(__clsNum(cls))&&Array.isArray(ex.subjects)).map(ex=>{let obt=0,max=0,any=false;const subs=[];(ex.subjects||[]).forEach(s=>{const v=__examMarkOf(ex,s.name,adm,student);if(v===undefined||v===""||/^n\/?a$/i.test(String(v).trim()))return;any=true;if(s.graded){subs.push({name:s.name,grade:String(v)});return;}const mx=Number(s.max)||100,ab=/^a/i.test(String(v).trim());if(ab){max+=mx;subs.push({name:s.name,marks:null,max:mx,ab:true});return;}const m=Number(v);if(isNaN(m))return;obt+=m;max+=mx;subs.push({name:s.name,marks:m,max:mx,pct:mx?Math.round(m/mx*100):0});});return any?{id:ex.id||ex.name,name:ex.name||"Examination",date:ex.date||"",subs,obt:__mk(obt),max,pct:max?Math.round(obt/max*100):null,pctx:max?__pctx(obt,max):null}:null;}).filter(Boolean).sort((a,b)=>String(b.date).localeCompare(String(a.date))),[releasedExamData,cls,adm,student]);
   const overall=useMemo(()=>{const a=withMarks;if(!a.length)return null;const s=a.reduce((t,x)=>t+x.avg*x.sc.length,0),n=a.reduce((t,x)=>t+x.sc.length,0);return n?Math.round(s/n):null;},[sd]);
   const totalTests=withMarks.reduce((a,s)=>a+s.sc.length,0);
   const rank=useMemo(()=>_rankIn(testsDB,cls,studentsDB,adm,student,section),[testsDB.data,cls,student,adm,section,studentsDB.data]);
@@ -27059,7 +27065,7 @@ function StudentMyReport({user,testsDB,examsDB,studentsDB,attendanceDB,wrongDB,o
         {officialExams.length>0&&<div className="ap-panel" style={{padding:"16px 18px"}}>
           {ttl("Official examination results","Only results reviewed and released by school leadership")}
           <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:12,marginTop:12}}>{officialExams.map(ex=><div key={ex.id} style={{border:"1px solid var(--ap-line)",borderRadius:8,padding:14}}>
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10}}><div><div style={{fontSize:14,fontWeight:750,color:"var(--ap-ink)"}}>{ex.name}</div><div style={{fontSize:11,color:"var(--ap-muted)",marginTop:2}}>{ex.date?fmtDate(ex.date)+" · ":""}{ex.subs.length} subject{ex.subs.length===1?"":"s"}</div></div>{ex.pct!=null&&<span style={{fontSize:18,fontWeight:800,color:ex.pct>=33?"var(--ap-ink)":"var(--tx-red)",fontFamily:"var(--ss-font)"}}>{ex.pct}%</span>}</div>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:10}}><div><div style={{fontSize:14,fontWeight:750,color:"var(--ap-ink)"}}>{ex.name}</div><div style={{fontSize:11,color:"var(--ap-muted)",marginTop:2}}>{ex.date?fmtDate(ex.date)+" · ":""}{ex.subs.length} subject{ex.subs.length===1?"":"s"}</div></div>{ex.pct!=null&&<span style={{fontSize:18,fontWeight:800,color:ex.pct>=33?"var(--ap-ink)":"var(--tx-red)",fontFamily:"var(--ss-font)"}}>{ex.pctx}%</span>}</div>
             <div style={{marginTop:9}}>{ex.subs.map((s,i)=><div key={s.name+i} style={{display:"flex",justifyContent:"space-between",gap:10,padding:"6px 0",borderTop:i?"1px solid var(--c-f0)":"none",fontSize:12.5}}><span style={{color:"var(--ap-ink2)"}}>{s.name}</span><b style={{color:s.ab?"var(--tx-red)":"var(--ap-ink)",fontFamily:"var(--ss-font)"}}>{s.grade!==undefined?s.grade:s.ab?"Absent":s.marks+"/"+s.max}</b></div>)}</div>
           </div>)}</div>
         </div>}
