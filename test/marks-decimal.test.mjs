@@ -47,12 +47,14 @@ ok('the parent portal badges use it, for the exam and for each subject', src.inc
 
 ok('the Class result list is ordered by the rank it shows, unranked last', src.includes('return r.sort((a,b)=>(a.rank||1e9)-(b.rank||1e9));'));
 
-// a unit test's report card is its own marks; term exams keep the /100 scheme (Director, 2026-12-29)
-(0, eval)(fn('__isUnitTest'));
-ok('Unit Test I / II are unit tests, however typed', ['Unit Test I', 'Unit Test II', 'UNIT TEST 2', 'Unit  test - II'].every(name => __isUnitTest({ name })));
-ok('Half-Yearly, Annual and Pre-board are not', ['Half-Yearly Examination', 'Annual Examination', 'First Pre-board Examination', '', undefined].every(name => !__isUnitTest({ name })) && !__isUnitTest(null));
-ok('neither card builder puts a unit test on the term scheme', (src.match(/const scholastic=__isUnitTest\(ex\)\?\[\]:/g) || []).length === 2);
-ok('the marksheet ignores "with internal marks" for a unit test', src.includes('if(__isUnitTest(ex))withInt=false;'));
+// unit tests and pre-boards are the paper marks only; Half-Yearly and Annual keep the /100 scheme (Director, 2026-12-29)
+(0, eval)(fn('__isPreBoard') + '\n' + fn('__paperOnly'));
+ok('Unit Test I / II, however typed', ['Unit Test I', 'Unit Test II', 'UNIT TEST 2', 'Unit  test - II'].every(name => __paperOnly({ name, term: 'Term 2' }) && !__isPreBoard({ name })));
+ok('pre-boards, however typed, or by their term', ['First Pre-board Examination', 'Second Pre-Board', 'PREBOARD 1', 'Pre board', 'Pre\u2013Board-1'].every(name => __paperOnly({ name })) && __paperOnly({ name: 'Examination', term: 'Pre-Board' }));
+ok('Half-Yearly, Annual and Board are not', ['Half-Yearly Examination', 'Annual Examination', 'Final Exam', 'Board Examination', '', undefined].every(name => !__paperOnly({ name, term: 'Term 2' })) && !__paperOnly(null));
+ok('neither card builder puts them on the term scheme', (src.match(/const scholastic=__paperOnly\(ex\)\?\[\]:/g) || []).length === 2);
+ok('the marksheet ignores "with internal marks" for them', src.includes('if(__paperOnly(ex))withInt=false;'));
+ok('the Internal Marks tab never offers one as the term exam', src.includes('const exList=termExams.filter(e=>!__paperOnly(e));'));
 ok('the results list shows the grade that is on the card', src.includes('max:t.n*100,grade:t.grade,anyFail:t.anyFail'));
 
 console.log(`marks-decimal: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
