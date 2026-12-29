@@ -45,4 +45,6 @@ ok('the student profiles do too', (src.match(/\{e\.pctx\}%/g) || []).length === 
 ok('the grade badge prints the exact figure but grades on the whole number', /const GBadge=\(\{p,exact\}\)=>\{const g=gradeOf\(p\)/.test(src) && src.includes('{exact==null?p:exact}%'));
 ok('the parent portal badges use it, for the exam and for each subject', src.includes('<GBadge p={r.pct} exact={r.pctx}/>') && src.includes('<GBadge p={s.pct} exact={s.pctx}/>'));
 
+ok('the Class result list is ordered by the rank it shows, unranked last', src.includes('return r.sort((a,b)=>(a.rank||1e9)-(b.rank||1e9));'));
+
 console.log(`marks-decimal: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

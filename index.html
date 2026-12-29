@@ -14890,7 +14890,8 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
     r.filter(x=>x.hasMarks&&x.max>0).slice().sort((a,b)=>b.pctx-a.pctx||b.obt-a.obt)
       .forEach(x=>{n++;if(x.pctx!==pv){k=n;pv=x.pctx;}rk[x.student]=k;});
     r=r.map(x=>Object.assign({},x,{rank:rk[x.student]||null,weighted:anyW}));
-    return r;
+    // List in the order of the rank shown (the rows arrive in raw-mark order, which can differ from the weighted total).
+    return r.sort((a,b)=>(a.rank||1e9)-(b.rank||1e9));
   })();
   const marked=cr.filter(x=>x.hasMarks);
   const assessed=marked.filter(x=>x.max>0); // numeric marks only — grade-only co-scholastic cards don't skew pass/avg stats
