@@ -2063,6 +2063,10 @@ function __examMarkOf(ex,subjName,adm,name){
 // the exact percentage, to two places and only where needed (95, 92.5, 93.44). Grades and pass/fail still go by `pct`, the
 // whole-number percentage they always used, so no grade moved. The report card's /10 and /80 parts stay whole marks (2026-10-12).
 function __mk(v){return (v==null||v===""||isNaN(Number(v)))?v:Math.round(Number(v)*100)/100;}
+// A UNIT TEST IS NOT A TERM EXAM: its card and results are its own marks, like its marksheet (Director, 2026-12-29). The
+// report card used to build every exam on the /100 term scheme, so Unit Test II counted itself twice, as the /10 unit test
+// and as the /80 paper, with Notebook and Enrichment AB for the whole class. Same name rule the Term Result tab uses.
+function __isUnitTest(ex){return /unit\s*test/i.test(String((ex&&ex.name)||""));}
 function __pctx(obt,max){return max>0?Math.round(obt/max*10000)/100:0;}
 function __examPerfFor(examsData,clsLabel,adm,name){
   var out=[];var norm=function(c){return String(c||"").replace(/^class\s+/i,"").trim().toLowerCase();};
@@ -14421,7 +14425,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
     // its own maxima - Physical Education at 30 and 70, Computer at 50 and 50 - keeps them in its own cells.
     // Classes 6-8 keep their own layout: Unit Test, Notebook, Enrichment and the exam.
     const senior=/^Class (9|10|11|12)$/.test(String(ex.cls||"").trim());
-    const scholastic=(ex.subjects||[]).filter(s=>s&&!s.graded);
+    const scholastic=__isUnitTest(ex)?[]:(ex.subjects||[]).filter(s=>s&&!s.graded); // no rows = the card prints the plain marks
     const rows=[];let sum=0,n=0,anyIncomplete=false,anyFail=false,anyAbsent=false,anyVoid=false;
     const utMax={},wSeen={},wOrder=[],exMax={},exLab={},utNm={};
     scholastic.forEach(s=>{
@@ -14638,7 +14642,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
   // Shared weighted-composite scholastic table (used by the Term-Result PREVIEW and the OFFICIAL report card).
   // Returns the table rows HTML + overall % / grade + whether any subject is still incomplete + the row count.
   const termScholasticTable=(ex,stu,adm)=>{
-    const scholastic=(ex.subjects||[]).filter(s=>s&&!s.graded);
+    const scholastic=__isUnitTest(ex)?[]:(ex.subjects||[]).filter(s=>s&&!s.graded);
     const rows=[]; let sumTot=0, nDone=0, anyIncomplete=false, anyFail=false;
     scholastic.forEach(s=>{
       const tc=termSubjComposite(ex,s.name,stu,adm);
@@ -14698,6 +14702,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
   // ── Class MARKSHEET — the office's tabular statement of marks for one exam (whole class on one sheet,
   //    ranked, with signature lines) — distinct from the per-student report cards. Print → Save as PDF.
   const openMarksheet=(ex,msec,withInt,order)=>{
+    if(__isUnitTest(ex))withInt=false; // a unit test has no internal marks to add
     let cr=classResults(ex);
     const secMap=sectionsOf(ex.cls); // student name → normalized section (streams collapse to A/B/C/D)
     if(msec)cr=cr.filter(x=>(secMap[x.student]||"")===msec);
@@ -14883,7 +14888,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
     if(msSec){const _sm=sectionsOf(exam.cls);r=r.filter(x=>(_sm[x.student]||"")===msSec);}
     let anyW=false;
     r=r.map(x=>{const t=termRowsData(exam,x.student,String(admOfExam(exam.cls,x.student)||""));
-      if(t&&t.n){anyW=true;return Object.assign({},x,{pct:t.pct,pctx:t.pctx,obt:Math.round(t.sum),max:t.n*100,anyFail:t.anyFail,td:t});}
+      if(t&&t.n){anyW=true;return Object.assign({},x,{pct:t.pct,pctx:t.pctx,obt:Math.round(t.sum),max:t.n*100,grade:t.grade,anyFail:t.anyFail,td:t});}
       return Object.assign({},x,{td:t});});
     // Rank on the figures actually shown, within whatever cohort is on screen (a section, or the whole class).
     const rk={};let k=0,pv=null,n=0;
@@ -15361,7 +15366,7 @@ function Exams({user,studentsDB,examsDB,attendanceDB,dirDB,academicRosterDB,exam
             {_secs.map(sc=><option key={sc} value={sc}>Section {sc}</option>)}
           </select>):null;})()}
           {exam&&marked.length>0&&<Btn onClick={()=>openMarksheet(exam,msSec,msInt,msOrder)}><Icon name="print" size={16}/> Marksheet{msSec?" · Sec "+msSec:""} (PDF)</Btn>}
-          {exam&&marked.length>0&&<label title="Print each subject as internal + theory with its total out of 100" style={{display:"flex",alignItems:"center",gap:6,fontSize:12.5,color:"var(--ap-ink2)",cursor:"pointer",whiteSpace:"nowrap"}}><input type="checkbox" checked={msInt} onChange={e=>setMsInt(e.target.checked)}/>with internal marks</label>}
+          {exam&&marked.length>0&&!__isUnitTest(exam)&&<label title="Print each subject as internal + theory with its total out of 100" style={{display:"flex",alignItems:"center",gap:6,fontSize:12.5,color:"var(--ap-ink2)",cursor:"pointer",whiteSpace:"nowrap"}}><input type="checkbox" checked={msInt} onChange={e=>setMsInt(e.target.checked)}/>with internal marks</label>}
           {exam&&marked.length>0&&<select value={msOrder} onChange={e=>setMsOrder(e.target.value)} aria-label="Marksheet order" title="Order of names on the printed marksheet. Ranks and marks are the same in both." className="ss-input" style={{padding:"9px 12px",borderRadius:6,fontSize:13,fontWeight:600}}>
             <option value="rank">Marksheet: highest first</option>
             <option value="az">Marksheet: A–Z by name</option>
